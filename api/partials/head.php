@@ -21,7 +21,7 @@ $isPrintPage = $isPrintPage ?? false;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://images.unsplash.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.tailwindcss.com" />
-  <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..700;1,400..700&family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,500;1,400;1,500&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,300..600,0..1,-50..200" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -29,30 +29,32 @@ $isPrintPage = $isPrintPage ?? false;
       theme: {
         extend: {
           colors: {
-            cream: '#F5F0E6',
-            paper: '#FAF8F5',
-            surface: '#FEF9EF',
-            'surface-low': '#F8F3E9',
-            'surface-mid': '#F2EDE3',
-            'surface-high': '#EDE8DE',
-            espresso: '#2C1E16',
-            'espresso-dark': '#130803',
+            cream: '#F7F4EE',
+            paper: '#FFFFFF',
+            surface: '#FCFBF8',
+            'surface-low': '#F3EFE6',
+            'surface-mid': '#EDE7DC',
+            'surface-high': '#E5DDD0',
+            espresso: '#1D1512',
+            'espresso-dark': '#120C09',
             terracotta: '#C86D51',
-            'terracotta-dark': '#A8563C',
-            'terracotta-soft': '#FAECE6',
-            sage: '#6B705C',
-            'sage-soft': '#E8F0EC',
-            'sage-text': '#52796F',
-            sand: '#E3DDD2',
-            muted: '#4E4540',
-            outline: '#80756F',
+            'terracotta-dark': '#AC553B',
+            'terracotta-soft': '#FCEEE9',
+            sage: '#5E6F64',
+            'sage-soft': '#E6F1EC',
+            'sage-text': '#2F6853',
+            sand: '#E4DDD0',
+            muted: '#5D534C',
+            outline: '#8C8178',
           },
           fontFamily: {
-            serif: ['"EB Garamond"', 'Georgia', 'serif'],
-            sans: ['Manrope', 'system-ui', 'sans-serif'],
+            serif: ['"Instrument Serif"', '"EB Garamond"', 'Georgia', 'serif'],
+            sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
           },
           boxShadow: {
-            ambient: '0 12px 32px -8px rgba(44, 30, 22, 0.08), 0 4px 12px -2px rgba(44, 30, 22, 0.04)',
+            ambient: '0 16px 40px -12px rgba(29, 21, 18, 0.10), 0 4px 14px -2px rgba(29, 21, 18, 0.04)',
+            float: '0 20px 45px -10px rgba(18, 12, 9, 0.25)',
           },
         },
       },
@@ -62,19 +64,32 @@ $isPrintPage = $isPrintPage ?? false;
     @layer base {
       html {
         scroll-behavior: smooth;
-        scroll-padding-top: 6rem;
+        scroll-padding-top: 5.5rem;
       }
       body {
-        background-color: #F5F0E6;
-        color: #2C1E16;
-        font-family: 'Manrope', system-ui, sans-serif;
+        background-color: #F7F4EE;
+        color: #1D1512;
+        font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        -webkit-font-smoothing: antialiased;
       }
     }
     .font-editorial {
-      font-family: 'EB Garamond', Georgia, serif;
+      font-family: 'Instrument Serif', 'EB Garamond', Georgia, serif;
+      letter-spacing: -0.015em;
+    }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-variant-numeric: tabular-nums;
     }
     .tabular-nums {
       font-variant-numeric: tabular-nums;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
     }
   </style>
   <?php if ($isPrintPage): ?>

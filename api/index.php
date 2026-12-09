@@ -1,8 +1,8 @@
 <?php
 /**
- * Halaman Pelanggan — Kala Seduh Slow Bar
- * Katalog Biji Kopi, Form Pemesanan Interaktif (Transaction + Auto-Deduct Stok),
- * dan Antrean Seduh Live.
+ * Halaman Utama Pelanggan — Kala Seduh Slow Bar.
+ * Menyediakan alur pemesanan cepat & modern: pilih biji kopi Nusantara,
+ * tentukan teknik seduh & fokus karakter rasa, lalu pantau antrean live.
  */
 
 declare(strict_types=1);
@@ -108,6 +108,12 @@ if (!empty($methods)) {
     $minRatio = min($ratios);
 }
 
+$minCupPrice = 18000;
+if (!empty($beans)) {
+    $prices = array_map(static fn(array $b): int => (int) $b['harga'], $beans);
+    $minCupPrice = min($prices);
+}
+
 $featuredBean = null;
 foreach ($beans as $b) {
     if ((int) $b['stok_gram'] >= $minRatio) {
@@ -141,6 +147,24 @@ foreach ($beans as $b) {
     }
 }
 
+$classifyBeanMoods = static function (string $tastingNotes): array {
+    $lower = strtolower($tastingNotes);
+    $moods = [];
+    if (preg_match('/citrus|orange|lemon|lime|grapefruit|lychee|berry|plum/', $lower) === 1) {
+        $moods[] = 'citrus';
+    }
+    if (preg_match('/jasmine|floral|tea|peach|bergamot/', $lower) === 1) {
+        $moods[] = 'floral';
+    }
+    if (preg_match('/caramel|sugar|honey|vanilla|sweet/', $lower) === 1) {
+        $moods[] = 'sweet';
+    }
+    if (preg_match('/chocolate|cocoa|almond|nut|cedar|spice|herbal/', $lower) === 1) {
+        $moods[] = 'choco';
+    }
+    return empty($moods) ? ['sweet'] : $moods;
+};
+
 $beansJson = json_encode(
     array_map(static fn(array $b): array => [
         'id'             => (int) $b['id'],
@@ -153,6 +177,7 @@ $beansJson = json_encode(
         'harga_per_kg'   => (int) ($b['harga_per_kg'] ?? 250000),
         'gambar_url'     => resolveBeanImageUrl((string) $b['gambar_url']),
         'flavor_targets' => buildBeanFlavorTargets((string) $b['tasting_notes'], (string) $b['proses']),
+        'moods'          => $classifyBeanMoods((string) $b['tasting_notes']),
     ], $beans),
     JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE
 );
@@ -170,86 +195,90 @@ $methodsJson = json_encode(
             'supports_flavor_tuning' => methodSupportsFlavorTuning((string) $m['nama_metode']),
             'tuning_notice'          => getMethodFlavorTuningNotice((string) $m['nama_metode']),
             'kategori'               => $profile['kategori'],
-            'dampak_badge'    => $profile['dampak_badge'],
-            'perbedaan'       => $profile['perbedaan'],
-            'pengaruh_rasa'   => $profile['pengaruh_rasa'],
+            'dampak_badge'           => $profile['dampak_badge'],
+            'perbedaan'              => $profile['perbedaan'],
+            'pengaruh_rasa'          => $profile['pengaruh_rasa'],
         ];
     }, $methods),
     JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE
 );
 
-$pageTitle = 'Kala Seduh — Slow Bar & Katalog Manual Brew';
+$pageTitle = 'Kala Seduh — Night Slow Bar & Manual Brew Nusantara';
 require __DIR__ . '/partials/head.php';
 ?>
-<body class="bg-cream text-espresso antialiased min-h-screen flex flex-col">
-  <!-- Header Navigasi Tetap -->
-  <header class="sticky top-0 z-40 w-full bg-surface/95 backdrop-blur-md border-b border-sand">
-    <div class="max-w-7xl mx-auto px-5 lg:px-12 h-20 flex items-center justify-between gap-4">
-      <a href="/" class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded bg-espresso text-cream flex items-center justify-center shadow-sm">
-          <span class="material-symbols-outlined text-[22px]">coffee_maker</span>
+<body class="bg-cream text-espresso antialiased min-h-screen flex flex-col selection:bg-terracotta/20 selection:text-espresso">
+  <!-- Header Navigasi Minimalis Modern -->
+  <header class="sticky top-0 z-40 w-full bg-surface/95 backdrop-blur-md border-b border-sand/90">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 h-[72px] flex items-center justify-between gap-3">
+      <a href="/" class="flex items-center gap-3 shrink-0">
+        <div class="w-10 h-10 rounded-xl bg-espresso text-cream flex items-center justify-center shadow-sm">
+          <span class="material-symbols-outlined text-[21px]">coffee_maker</span>
         </div>
         <div class="flex flex-col">
-          <span class="font-editorial text-2xl font-medium text-espresso leading-none tracking-wide">Kala Seduh</span>
-          <span class="text-[10px] uppercase tracking-[0.2em] text-muted font-semibold mt-1">Slow Bar &amp; Ritual</span>
+          <span class="text-lg font-extrabold tracking-tight text-espresso leading-none">Kala Seduh</span>
+          <span class="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-outline font-medium mt-1">Night Slow Bar • 18.00</span>
         </div>
       </a>
 
-      <nav class="hidden md:flex items-center gap-7 text-sm font-medium" id="main-nav">
-        <a href="#katalog-biji" class="nav-link text-espresso font-semibold border-b-2 border-terracotta pb-1 transition-colors whitespace-nowrap">Katalog Beans</a>
-        <a href="#teknik-seduh" class="nav-link text-muted hover:text-espresso border-b-2 border-transparent pb-1 transition-colors whitespace-nowrap">Teknik Seduh</a>
-        <a href="#antrean-section" class="nav-link text-muted hover:text-espresso border-b-2 border-transparent pb-1 transition-colors whitespace-nowrap">Antrean Live</a>
-        <a href="#filosofi-section" class="nav-link text-muted hover:text-espresso border-b-2 border-transparent pb-1 transition-colors whitespace-nowrap">Filosofi Rasa</a>
+      <nav class="hidden md:flex items-center gap-1 p-1 rounded-full bg-surface-low border border-sand" id="main-nav">
+        <a href="#katalog-biji" class="nav-link px-4 py-1.5 rounded-full text-xs font-semibold bg-espresso text-cream transition-all whitespace-nowrap">Menu Beans</a>
+        <a href="#teknik-seduh" class="nav-link px-4 py-1.5 rounded-full text-xs font-semibold text-muted hover:text-espresso transition-all whitespace-nowrap">Teknik Seduh</a>
+        <a href="#antrean-section" class="nav-link px-4 py-1.5 rounded-full text-xs font-semibold text-muted hover:text-espresso transition-all whitespace-nowrap">Antrean Live</a>
+        <a href="#filosofi-section" class="nav-link px-4 py-1.5 rounded-full text-xs font-semibold text-muted hover:text-espresso transition-all whitespace-nowrap">Etiket Seduh</a>
       </nav>
 
-      <div class="flex items-center gap-2.5 shrink-0">
+      <div class="flex items-center gap-2 shrink-0">
+        <a
+          href="#antrean-section"
+          class="hidden lg:inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-sage-soft border border-[#C2D6CD] text-sage-text text-xs font-bold transition-colors hover:bg-[#dcebe4]"
+          title="Lihat antrean seduh bar saat ini"
+        >
+          <span class="w-2 h-2 rounded-full bg-sage-text animate-pulse"></span>
+          <span class="tabular-nums"><span id="nav-active-count"><?= $activeQueueCount ?></span> Antre</span>
+        </a>
+
         <button
           type="button"
           onclick="openOrderDrawer()"
-          class="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded bg-terracotta hover:bg-terracotta-dark text-white text-xs font-semibold uppercase tracking-wider transition-colors shadow-sm whitespace-nowrap"
+          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-terracotta hover:bg-terracotta-dark text-white text-xs font-bold tracking-wide transition-colors shadow-sm whitespace-nowrap"
         >
-          <span class="material-symbols-outlined text-[16px]">local_cafe</span>
-          <span>Seduh Sekarang</span>
+          <span class="material-symbols-outlined text-[16px]">bolt</span>
+          <span>Pesan Kopi</span>
         </button>
 
         <?php if ($currentUser !== null): ?>
-          <a href="/admin" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-espresso hover:bg-[#3D2C22] text-cream text-xs font-semibold transition-colors whitespace-nowrap">
-            <span class="material-symbols-outlined text-[16px]">dashboard</span>
-            <span>Dashboard (<?= e($currentUser['username']) ?>)</span>
+          <a href="/admin" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-espresso hover:bg-[#332620] text-cream text-xs font-semibold transition-colors whitespace-nowrap">
+            <span class="material-symbols-outlined text-[15px]">dashboard</span>
+            <span class="hidden sm:inline"><?= e($currentUser['username']) ?></span>
           </a>
         <?php else: ?>
-          <a href="/login" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-surface-high hover:bg-sand text-espresso border border-sand text-xs font-semibold transition-colors whitespace-nowrap">
+          <a href="/login" class="inline-flex items-center justify-center sm:justify-start gap-1.5 px-3 sm:px-3.5 py-2 rounded-full bg-surface-low hover:bg-surface-mid text-espresso border border-sand text-xs font-semibold transition-colors whitespace-nowrap" title="Login Barista & Admin">
             <span class="material-symbols-outlined text-[16px]">person</span>
-            <span>Portal Barista</span>
+            <span class="hidden sm:inline">Barista</span>
           </a>
         <?php endif; ?>
       </div>
     </div>
 
     <!-- Navigasi Ringkas Mobile -->
-    <div class="md:hidden border-t border-sand/80 bg-surface-low/90 px-4 py-2 flex items-center justify-between gap-2 overflow-x-auto text-xs font-semibold">
-      <div class="flex items-center gap-4 whitespace-nowrap">
-        <a href="#katalog-biji" class="text-espresso">Katalog Beans</a>
-        <a href="#teknik-seduh" class="text-muted hover:text-espresso">Teknik Seduh</a>
-        <a href="#antrean-section" class="text-muted hover:text-espresso">Antrean Live</a>
-        <a href="#filosofi-section" class="text-muted hover:text-espresso">Filosofi</a>
-      </div>
-      <button type="button" onclick="openOrderDrawer()" class="sm:hidden shrink-0 px-3 py-1 rounded bg-terracotta text-white text-[11px] font-semibold">
-        Seduh
-      </button>
+    <div class="md:hidden border-t border-sand/80 bg-surface-low/95 px-4 py-2 flex items-center gap-2 overflow-x-auto no-scrollbar text-xs font-semibold">
+      <a href="#katalog-biji" class="px-3 py-1 rounded-full bg-espresso text-cream whitespace-nowrap">Menu Beans</a>
+      <a href="#teknik-seduh" class="px-3 py-1 rounded-full bg-paper border border-sand text-muted whitespace-nowrap">Teknik Seduh</a>
+      <a href="#antrean-section" class="px-3 py-1 rounded-full bg-paper border border-sand text-muted whitespace-nowrap">Antrean (<span id="mobile-active-count"><?= $activeQueueCount ?></span>)</a>
+      <a href="#filosofi-section" class="px-3 py-1 rounded-full bg-paper border border-sand text-muted whitespace-nowrap">Etiket</a>
     </div>
   </header>
 
-  <!-- Bar Informasi Kalibrasi Bar -->
-  <div class="w-full bg-surface-high border-b border-sand py-2 px-5 text-center">
-    <p class="text-xs text-muted flex items-center justify-center gap-2 flex-wrap">
-      <span class="inline-block w-2 h-2 rounded-full bg-terracotta animate-pulse"></span>
-      <span>Kalibrasi Bar Selesai • Buka Setiap Hari 18.00 WIB • Suhu Air Ideal 91°C–93°C</span>
+  <!-- Strip Info Jam Buka Ringkas -->
+  <div class="w-full bg-espresso text-cream/90 py-2 px-4 text-center">
+    <p class="text-[11px] sm:text-xs font-medium flex items-center justify-center gap-2 flex-wrap">
+      <span class="inline-block w-1.5 h-1.5 rounded-full bg-terracotta animate-pulse"></span>
+      <span>Buka Tiap Hari <strong class="text-white">18.00 – 21.00 WIB</strong> <span class="text-cream/60">(Sabtu s.d. 23.55 Last Order)</span> • 100% Single Origin Nusantara</span>
     </p>
   </div>
 
-  <main class="flex-1 w-full">
-    <div class="max-w-7xl mx-auto px-5 lg:px-12 py-10 space-y-16">
+  <main class="flex-1 w-full pb-24">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 pt-8 sm:pt-10 space-y-14 sm:space-y-16">
 
       <?php if ($flash !== null): ?>
         <?php
@@ -259,7 +288,7 @@ require __DIR__ . '/partials/head.php';
               default   => 'bg-surface-mid border-sand text-espresso',
           };
         ?>
-        <div class="px-5 py-3.5 rounded-lg border text-sm font-medium flex items-center gap-2.5 <?= $flashClasses ?>">
+        <div class="px-5 py-3.5 rounded-2xl border text-sm font-medium flex items-center gap-2.5 <?= $flashClasses ?>">
           <span class="material-symbols-outlined text-[20px]">
             <?= $flash['type'] === 'success' ? 'check_circle' : ($flash['type'] === 'error' ? 'error' : 'info') ?>
           </span>
@@ -268,67 +297,72 @@ require __DIR__ . '/partials/head.php';
       <?php endif; ?>
 
       <?php if ($dbError !== null): ?>
-        <div class="bg-[#FFEBEE] border border-[#F5C6CB] text-[#93000A] rounded-xl p-6 space-y-2">
-          <div class="flex items-center gap-2 font-semibold">
+        <div class="bg-[#FFEBEE] border border-[#F5C6CB] text-[#93000A] rounded-2xl p-6 space-y-2">
+          <div class="flex items-center gap-2 font-bold">
             <span class="material-symbols-outlined">database</span>
             <span>Koneksi Database Supabase Belum Tersambung</span>
           </div>
           <p class="text-sm"><?= e($dbError) ?></p>
           <p class="text-xs opacity-90">
-            Pastikan Anda telah mengimpor <code class="px-1.5 py-0.5 rounded bg-white/70 font-mono">database.sql</code> ke Supabase SQL Editor dan mengatur variabel <code class="px-1.5 py-0.5 rounded bg-white/70 font-mono">DB_HOST</code>, <code class="px-1.5 py-0.5 rounded bg-white/70 font-mono">DB_PORT</code>, <code class="px-1.5 py-0.5 rounded bg-white/70 font-mono">DB_NAME</code>, <code class="px-1.5 py-0.5 rounded bg-white/70 font-mono">DB_USER</code>, dan <code class="px-1.5 py-0.5 rounded bg-white/70 font-mono">DB_PASS</code>.
+            Pastikan <code class="px-1.5 py-0.5 rounded bg-white/70 font-mono-tech">database.sql</code> sudah diimpor dan variabel <code class="px-1.5 py-0.5 rounded bg-white/70 font-mono-tech">DB_HOST / DB_PORT / DB_NAME / DB_USER / DB_PASS</code> aktif.
           </p>
         </div>
       <?php endif; ?>
 
-      <!-- Section 1: Hero Editorial Slow Bar -->
-      <section class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-        <div class="lg:col-span-6 space-y-6">
-          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-high border border-sand">
-            <span class="material-symbols-outlined text-[15px] text-terracotta">water_drop</span>
-            <span class="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Ritual Slow Bar • Batch Seduh Mandiri</span>
+      <!-- =================================================================== -->
+      <!-- SECTION 1: HERO MODERN SLOW BAR                                     -->
+      <!-- =================================================================== -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+        <div class="lg:col-span-6 space-y-5">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-paper border border-sand shadow-xs">
+            <span class="w-2 h-2 rounded-full bg-terracotta"></span>
+            <span class="font-mono-tech text-[11px] font-semibold uppercase tracking-wider text-muted">Craft Slow Bar • Batch Seduh Mandiri</span>
           </div>
 
-          <h1 class="font-editorial text-4xl sm:text-5xl lg:text-[52px] text-espresso leading-[1.12] tracking-tight">
-            Seduh Perlahan,<br />
-            <span class="italic font-normal text-[#4E3829]">Nikmati Karakter Rasa.</span>
+          <h1 class="text-4xl sm:text-5xl lg:text-[56px] font-extrabold text-espresso leading-[1.06] tracking-tight">
+            Ngopi Pelan,<br />
+            <span class="font-editorial italic font-normal text-terracotta text-[1.12em]">Rasa Maksimal.</span>
           </h1>
 
-          <p class="text-base text-muted leading-relaxed max-w-xl">
-            Ruang jeda di mana setiap cangkir diseduh manual dengan presisi, menghargai perjalanan biji kopi dari lereng pegunungan hingga cangkir keramik Anda.
+          <p class="text-sm sm:text-base text-muted leading-relaxed max-w-xl">
+            Pilih biji kopi lokal Nusantara favoritmu, sesuaikan fokus rasa &amp; suhu seduh manualnya dalam hitungan detik, lalu pantau antrean racikan barista secara live.
           </p>
 
-          <!-- Quick Stat Chips -->
-          <div class="flex flex-wrap gap-3 pt-1">
-            <div class="flex items-center gap-2.5 px-4 py-2.5 bg-paper border border-sand rounded-lg">
-              <span class="material-symbols-outlined text-terracotta text-[20px]">thermostat</span>
-              <div>
-                <span class="block text-[10px] uppercase tracking-wider text-muted font-semibold">Suhu Seduh</span>
-                <span class="text-sm font-bold text-espresso tabular-nums">92.0°C</span>
-              </div>
+          <!-- Telemetry Specs Pill Strip -->
+          <div class="grid grid-cols-3 gap-2.5 max-w-lg pt-1">
+            <div class="px-3.5 py-2.5 rounded-2xl bg-paper border border-sand">
+              <span class="block text-[10px] uppercase tracking-wider text-outline font-semibold">Mulai Dari</span>
+              <span class="font-mono-tech text-sm sm:text-base font-bold text-espresso"><?= e(formatRupiah($minCupPrice)) ?></span>
             </div>
-            <div class="flex items-center gap-2.5 px-4 py-2.5 bg-paper border border-sand rounded-lg">
-              <span class="material-symbols-outlined text-terracotta text-[20px]">scale</span>
-              <div>
-                <span class="block text-[10px] uppercase tracking-wider text-muted font-semibold">Rasio Dasar</span>
-                <span class="text-sm font-bold text-espresso tabular-nums">1 : 15 (15g / 225ml)</span>
-              </div>
+            <div class="px-3.5 py-2.5 rounded-2xl bg-paper border border-sand">
+              <span class="block text-[10px] uppercase tracking-wider text-outline font-semibold">Suhu Presisi</span>
+              <span class="font-mono-tech text-sm sm:text-base font-bold text-espresso">87°C–93°C</span>
             </div>
-            <div class="flex items-center gap-2.5 px-4 py-2.5 bg-paper border border-sand rounded-lg">
-              <span class="material-symbols-outlined text-terracotta text-[20px]">timer</span>
-              <div>
-                <span class="block text-[10px] uppercase tracking-wider text-muted font-semibold">Ekstraksi</span>
-                <span class="text-sm font-bold text-espresso tabular-nums">3–7 Menit</span>
-              </div>
+            <div class="px-3.5 py-2.5 rounded-2xl bg-paper border border-sand">
+              <span class="block text-[10px] uppercase tracking-wider text-outline font-semibold">Asal Beans</span>
+              <span class="font-mono-tech text-sm sm:text-base font-bold text-espresso"><?= count($beans) ?> Nusantara</span>
             </div>
           </div>
 
-          <div class="flex flex-wrap items-center gap-3 pt-2">
-            <a href="#katalog-biji" class="inline-flex items-center gap-2 px-5 py-3 rounded bg-espresso hover:bg-[#3D2C22] text-cream text-sm font-semibold transition-colors shadow-sm">
-              <span>Pilih Beans</span>
+          <!-- Action Buttons -->
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <a href="#katalog-biji" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-espresso hover:bg-terracotta text-cream text-sm font-bold transition-colors shadow-sm">
+              <span>Pilih Beans &amp; Pesan</span>
               <span class="material-symbols-outlined text-[18px]">arrow_downward</span>
             </a>
-            <a href="#antrean-section" class="inline-flex items-center gap-2 px-5 py-3 rounded bg-paper hover:bg-surface-high text-espresso border border-sand text-sm font-semibold transition-colors">
-              <span>Pantau Antrean (<span id="hero-active-count"><?= $activeQueueCount ?></span> Aktif)</span>
+            <?php if ($featuredBean !== null): ?>
+              <button
+                type="button"
+                onclick="openOrderDrawer(<?= (int) $featuredBean['id'] ?>)"
+                class="inline-flex items-center gap-2 px-5 py-3.5 rounded-full bg-paper hover:bg-surface-mid text-espresso border border-sand text-sm font-bold transition-colors"
+              >
+                <span class="material-symbols-outlined text-[17px] text-terracotta">bolt</span>
+                <span>1-Klik Kurasi Hari Ini</span>
+              </button>
+            <?php endif; ?>
+            <a href="#antrean-section" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold text-sage-text hover:bg-sage-soft transition-colors">
+              <span class="w-2 h-2 rounded-full bg-sage-text animate-pulse"></span>
+              <span><span id="hero-active-count"><?= $activeQueueCount ?></span> Antrean Aktif →</span>
             </a>
           </div>
         </div>
@@ -336,8 +370,8 @@ require __DIR__ . '/partials/head.php';
         <!-- Hero Visual Spotlight Card -->
         <div class="lg:col-span-6">
           <?php $heroImg = resolveBeanImageUrl($featuredBean['gambar_url'] ?? null); ?>
-          <div class="relative rounded-xl overflow-hidden bg-[#231710] border border-sand shadow-ambient">
-            <div class="relative h-[380px] sm:h-[460px] w-full bg-[radial-gradient(circle_at_center,#3B281E_0%,#1C110B_100%)] overflow-hidden">
+          <div class="relative rounded-3xl overflow-hidden bg-espresso-dark border border-sand shadow-ambient">
+            <div class="relative h-[360px] sm:h-[430px] w-full bg-[radial-gradient(circle_at_center,#3B281E_0%,#120C09_100%)] overflow-hidden">
               <img
                 src="<?= e($heroImg) ?>"
                 alt="<?= e($featuredBean['nama_kopi'] ?? 'Beans Kala Seduh') ?>"
@@ -346,51 +380,51 @@ require __DIR__ . '/partials/head.php';
                 class="relative z-10 w-full h-full object-contain"
                 onerror="this.style.display='none'"
               />
-              <div class="absolute inset-0 z-20 bg-gradient-to-t from-espresso-dark/90 via-espresso-dark/25 to-transparent pointer-events-none"></div>
+              <div class="absolute inset-0 z-20 bg-gradient-to-t from-espresso-dark via-espresso-dark/35 to-transparent pointer-events-none"></div>
 
               <div class="absolute top-4 left-4 right-4 z-30 flex items-center justify-between gap-2 flex-wrap">
-                <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/95 text-espresso text-[11px] font-semibold uppercase tracking-wider shadow-sm">
+                <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/95 text-espresso text-[11px] font-bold uppercase tracking-wider shadow-sm">
                   <span class="w-2 h-2 rounded-full bg-terracotta animate-pulse"></span>
-                  Kurasi Beans Hari Ini
+                  Barista Pick • Nusantara
                 </span>
                 <?php if ($featuredBean !== null): ?>
                   <span
                     id="hero-featured-stock"
                     data-featured-id="<?= (int) $featuredBean['id'] ?>"
-                    class="px-3 py-1 rounded-full bg-espresso/90 text-cream font-editorial italic text-sm tabular-nums shadow-sm"
+                    class="px-3 py-1 rounded-full bg-espresso/90 text-cream font-mono-tech text-xs font-semibold tabular-nums shadow-sm border border-white/15"
                   >
                     Tersedia • <?= (int) $featuredBean['stok_gram'] ?>g
                   </span>
                 <?php endif; ?>
               </div>
 
-              <div class="absolute bottom-0 left-0 right-0 z-30 p-6 text-cream space-y-2">
+              <div class="absolute bottom-0 left-0 right-0 z-30 p-5 sm:p-6 text-cream space-y-2.5">
                 <?php if ($featuredBean !== null): ?>
-                  <span class="text-[11px] uppercase tracking-[0.16em] text-[#DAC2B5] block font-semibold">
+                  <span class="font-mono-tech text-[11px] uppercase tracking-wider text-[#E6CEC2] block">
                     <?= e($featuredBean['origin']) ?> • <?= e($featuredBean['proses']) ?>
                   </span>
-                  <h2 class="font-editorial text-3xl font-medium text-white">
-                    <?= e($featuredBean['nama_kopi']) ?>
-                  </h2>
-                  <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <div class="flex flex-wrap items-center gap-1.5">
-                      <?php foreach (array_filter(array_map('trim', explode(',', (string) $featuredBean['tasting_notes']))) as $note): ?>
-                        <span class="text-xs px-2.5 py-0.5 rounded-full bg-espresso-dark/70 text-cream border border-white/25">
-                          <?= e($note) ?>
-                        </span>
-                      <?php endforeach; ?>
+                  <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                    <div>
+                      <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                        <?= e($featuredBean['nama_kopi']) ?>
+                      </h2>
+                      <p class="text-xs text-[#DAC2B5] mt-1">
+                        Cup <strong class="text-white font-mono-tech"><?= e(formatRupiah((int) $featuredBean['harga'])) ?></strong>
+                        <span class="opacity-70 mx-1">•</span>
+                        Beans <?= e(formatRupiah((int) ($featuredBean['harga_per_kg'] ?? 250000))) ?>/kg
+                      </p>
                     </div>
                     <button
                       type="button"
                       onclick="openOrderDrawer(<?= (int) $featuredBean['id'] ?>)"
-                      class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-terracotta hover:bg-terracotta-dark text-white text-xs font-semibold transition-colors shadow-sm"
+                      class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-terracotta hover:bg-terracotta-dark text-white text-xs font-bold transition-colors shadow-sm shrink-0"
                     >
-                      <span>Pilih Beans Ini</span>
-                      <span class="material-symbols-outlined text-[15px]">arrow_forward</span>
+                      <span>Seduh Ini</span>
+                      <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
                     </button>
                   </div>
                 <?php else: ?>
-                  <h2 class="font-editorial text-3xl font-medium text-white">Kala Seduh Slow Bar</h2>
+                  <h2 class="font-editorial text-3xl text-white">Kala Seduh Slow Bar</h2>
                   <p class="text-sm text-[#DAC2B5]">Single origin Nusantara pilihan diseduh manual untuk Anda.</p>
                 <?php endif; ?>
               </div>
@@ -399,164 +433,77 @@ require __DIR__ . '/partials/head.php';
         </div>
       </section>
 
-      <!-- Section 2: Antrean Seduh Live -->
-      <section id="antrean-section" class="scroll-mt-28 bg-paper border border-sand rounded-xl p-6 lg:p-8 shadow-sm space-y-6">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-sand pb-4">
-          <div class="flex items-start gap-3">
-            <span class="w-3 h-3 rounded-full bg-terracotta animate-pulse mt-1.5 shrink-0"></span>
-            <div>
-              <h2 class="font-editorial text-2xl text-espresso font-medium">Antrean Seduh Live</h2>
-              <p class="text-sm text-muted">
-                Transparansi status penyeduhan real-time • Diperbarui otomatis setiap 5 detik
-              </p>
-            </div>
+      <!-- =================================================================== -->
+      <!-- SECTION 2: KATALOG BEANS (LANGKAH 1 + FILTER MOOD RASA)             -->
+      <!-- =================================================================== -->
+      <section id="katalog-biji" class="scroll-mt-24 space-y-5">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div class="space-y-1">
+            <span class="font-mono-tech text-[11px] font-bold uppercase tracking-wider text-terracotta block">Step 01 • Pilih Beans</span>
+            <h2 class="text-2xl sm:text-4xl font-extrabold text-espresso tracking-tight">
+              Mau Kopi Seperti Apa Malam Ini?
+            </h2>
+            <p class="text-sm text-muted max-w-2xl">
+              Tap langsung karakter rasa untuk langsung pesan, atau filter sesuai mood rasa &amp; proses pasca-panen.
+            </p>
           </div>
-          <div class="flex items-center gap-3 flex-wrap">
-            <span class="px-3 py-1 rounded-full bg-surface-mid border border-sand text-xs font-semibold text-espresso tabular-nums" id="live-clock-badge">
-              Waktu Bar: <?= date('H:i') ?> WIB
+
+          <div class="relative w-full md:w-80 shrink-0">
+            <span class="material-symbols-outlined text-[18px] text-outline absolute left-4 top-1/2 -translate-y-1/2">search</span>
+            <input
+              type="text"
+              id="bean-search-input"
+              oninput="applyCatalogFilters()"
+              placeholder="Cari nama kopi, daerah, atau rasa..."
+              class="w-full h-11 pl-11 pr-4 rounded-full bg-paper border border-sand text-sm text-espresso placeholder:text-outline focus:outline-none focus:border-espresso focus:ring-2 focus:ring-espresso/10 transition"
+            />
+          </div>
+        </div>
+
+        <!-- Bar Filter Mood Rasa & Proses -->
+        <div class="bg-paper border border-sand rounded-2xl p-3.5 sm:p-4 space-y-3 shadow-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="mood-filter-container">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-outline mr-1 whitespace-nowrap">Vibe Rasa:</span>
+              <button type="button" onclick="setMoodFilter('all')" data-mood="all" class="mood-tab px-3 py-1.5 rounded-full bg-terracotta text-white text-xs font-bold transition-colors whitespace-nowrap">Semua Rasa</button>
+              <button type="button" onclick="setMoodFilter('citrus')" data-mood="citrus" class="mood-tab px-3 py-1.5 rounded-full bg-surface-low border border-sand hover:bg-surface-mid text-espresso text-xs font-semibold transition-colors whitespace-nowrap">Segar &amp; Citrus</button>
+              <button type="button" onclick="setMoodFilter('floral')" data-mood="floral" class="mood-tab px-3 py-1.5 rounded-full bg-surface-low border border-sand hover:bg-surface-mid text-espresso text-xs font-semibold transition-colors whitespace-nowrap">Floral &amp; Teh</button>
+              <button type="button" onclick="setMoodFilter('sweet')" data-mood="sweet" class="mood-tab px-3 py-1.5 rounded-full bg-surface-low border border-sand hover:bg-surface-mid text-espresso text-xs font-semibold transition-colors whitespace-nowrap">Manis Karamel</button>
+              <button type="button" onclick="setMoodFilter('choco')" data-mood="choco" class="mood-tab px-3 py-1.5 rounded-full bg-surface-low border border-sand hover:bg-surface-mid text-espresso text-xs font-semibold transition-colors whitespace-nowrap">Cokelat &amp; Bold</button>
+            </div>
+            <span id="catalog-count-label" class="font-mono-tech text-xs text-outline font-semibold whitespace-nowrap">
+              Menampilkan <?= count($beans) ?> dari <?= count($beans) ?> varian
             </span>
-            <button type="button" onclick="refreshLiveQueue(true)" class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-surface-high hover:bg-sand text-xs font-semibold text-espresso transition-colors">
-              <span class="material-symbols-outlined text-[15px]">sync</span>
-              <span>Segarkan</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-5" id="live-queue-grid">
-          <!-- Kolom 1: Menunggu -->
-          <div class="bg-surface-low border border-sand rounded-lg p-4 space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold uppercase tracking-wider text-espresso flex items-center gap-1.5">
-                <span class="material-symbols-outlined text-[17px] text-outline">hourglass_empty</span>
-                Menunggu (<span id="count-menunggu"><?= count($groupedQueue['Menunggu']) ?></span>)
-              </span>
-              <span class="text-[11px] text-muted">Dalam Antrean</span>
-            </div>
-            <div class="space-y-2.5" id="col-menunggu">
-              <?php if (empty($groupedQueue['Menunggu'])): ?>
-                <p class="text-xs text-muted italic py-4 text-center">Belum ada pesanan menunggu.</p>
-              <?php else: ?>
-                <?php foreach ($groupedQueue['Menunggu'] as $ord): ?>
-                  <div class="bg-white border border-sand rounded p-3 space-y-1">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="text-xs font-bold text-espresso tabular-nums"><?= e($ord['kode_pesanan']) ?> • <?= e(formatJamSingkat((string) $ord['created_at'])) ?></span>
-                      <span class="text-[11px] px-2 py-0.5 rounded bg-surface-mid text-muted font-semibold"><?= e($ord['nama_metode']) ?></span>
-                    </div>
-                    <p class="text-sm font-semibold text-espresso"><?= e($ord['nama_kopi']) ?></p>
-                    <?php if (!empty($ord['catatan'])): ?>
-                      <p class="text-[11px] text-[#8F3F27] font-medium"><?= e($ord['catatan']) ?></p>
-                    <?php endif; ?>
-                  </div>
-                <?php endforeach; ?>
-              <?php endif; ?>
-            </div>
           </div>
 
-          <!-- Kolom 2: Sedang Diseduh -->
-          <div class="bg-white border border-[#F3D1C4] rounded-lg p-4 space-y-3 shadow-sm">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold uppercase tracking-wider text-terracotta flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-terracotta animate-pulse"></span>
-                Sedang Diseduh (<span id="count-seduh"><?= count($groupedQueue['Sedang Diseduh']) ?></span>)
-              </span>
-              <span class="text-[11px] font-semibold text-terracotta">Pouring Live</span>
-            </div>
-            <div class="space-y-2.5" id="col-seduh">
-              <?php if (empty($groupedQueue['Sedang Diseduh'])): ?>
-                <p class="text-xs text-muted italic py-4 text-center">Barista siap menyeduh pesanan berikutnya.</p>
-              <?php else: ?>
-                <?php foreach ($groupedQueue['Sedang Diseduh'] as $ord): ?>
-                  <div class="bg-terracotta-soft/70 border border-[#F3D1C4] rounded p-3 space-y-1">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="text-xs font-bold text-[#8F3F27] tabular-nums"><?= e($ord['kode_pesanan']) ?> • <?= e(formatJamSingkat((string) $ord['created_at'])) ?></span>
-                      <span class="text-[11px] px-2 py-0.5 rounded bg-terracotta text-white font-semibold"><?= e($ord['nama_metode']) ?></span>
-                    </div>
-                    <p class="text-sm font-semibold text-espresso"><?= e($ord['nama_kopi']) ?></p>
-                    <?php if (!empty($ord['catatan'])): ?>
-                      <p class="text-[11px] text-[#8F3F27] font-medium"><?= e($ord['catatan']) ?></p>
-                    <?php endif; ?>
-                    <p class="text-xs text-[#772F18]">Sedang diracik barista • Est. ~<?= (int) $ord['estimasi_menit'] ?> menit</p>
-                  </div>
-                <?php endforeach; ?>
-              <?php endif; ?>
-            </div>
-          </div>
-
-          <!-- Kolom 3: Selesai -->
-          <div class="bg-surface-low border border-sand rounded-lg p-4 space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold uppercase tracking-wider text-sage-text flex items-center gap-1.5">
-                <span class="material-symbols-outlined text-[17px] text-sage-text">check_circle</span>
-                Siap &amp; Selesai (<span id="count-selesai"><?= count($groupedQueue['Selesai']) ?></span>)
-              </span>
-              <span class="text-[11px] text-muted">Hari Ini</span>
-            </div>
-            <div class="space-y-2.5" id="col-selesai">
-              <?php if (empty($groupedQueue['Selesai'])): ?>
-                <p class="text-xs text-muted italic py-4 text-center">Belum ada pesanan selesai hari ini.</p>
-              <?php else: ?>
-                <?php foreach ($groupedQueue['Selesai'] as $ord): ?>
-                  <div class="bg-sage-soft/70 border border-[#C2D6CD] rounded p-3 space-y-1">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="text-xs font-bold text-espresso tabular-nums"><?= e($ord['kode_pesanan']) ?> • <?= e(formatJamSingkat((string) $ord['created_at'])) ?></span>
-                      <span class="text-[11px] px-2 py-0.5 rounded-full bg-white text-sage-text border border-[#C2D6CD] font-semibold">Siap Disajikan</span>
-                    </div>
-                    <p class="text-sm font-medium text-espresso"><?= e($ord['nama_kopi']) ?> • <?= e($ord['nama_metode']) ?></p>
-                  </div>
-                <?php endforeach; ?>
-              <?php endif; ?>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Section 3: Katalog Biji Kopi -->
-      <section id="katalog-biji" class="scroll-mt-28 space-y-6">
-        <div class="space-y-4">
-          <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div class="space-y-1.5">
-              <span class="text-[11px] font-bold uppercase tracking-[0.18em] text-terracotta block">Langkah 1 • Katalog Beans</span>
-              <h2 class="font-editorial text-3xl sm:text-4xl text-espresso font-medium leading-tight">Pilih Beans Favorit Anda</h2>
-              <p class="text-sm text-muted max-w-2xl">
-                Pilih biji kopi Nusantara yang tersedia, lalu tentukan teknik penyeduhan manual yang diinginkan.
-              </p>
-            </div>
-
-            <div class="relative w-full md:w-72 shrink-0">
-              <span class="material-symbols-outlined text-[18px] text-outline absolute left-3.5 top-1/2 -translate-y-1/2">search</span>
-              <input
-                type="text"
-                id="bean-search-input"
-                oninput="applyCatalogFilters()"
-                placeholder="Cari biji, origin, atau tasting notes..."
-                class="w-full h-11 pl-10 pr-4 rounded-lg bg-white border border-sand text-sm text-espresso placeholder:text-outline focus:outline-none focus:border-espresso focus:ring-1 focus:ring-espresso transition"
-              />
-            </div>
-          </div>
-
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-paper border border-sand rounded-xl px-4 py-3">
-            <div class="flex flex-wrap items-center gap-2" id="filter-container">
-              <button type="button" onclick="setProcessFilter('all')" data-proses="all" class="filter-tab px-3.5 py-1.5 rounded-full bg-espresso text-cream text-xs font-semibold transition-colors whitespace-nowrap">
+          <div class="pt-2.5 border-t border-sand/70 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5" id="filter-container">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-outline mr-1 whitespace-nowrap">Proses:</span>
+              <button type="button" onclick="setProcessFilter('all')" data-proses="all" class="filter-tab px-3 py-1 rounded-full bg-espresso text-cream text-xs font-semibold transition-colors whitespace-nowrap">
                 Semua (<?= count($beans) ?>)
               </button>
               <?php foreach ($prosesList as $prosesName): ?>
-                <button type="button" onclick="setProcessFilter('<?= e($prosesName) ?>')" data-proses="<?= e($prosesName) ?>" class="filter-tab px-3.5 py-1.5 rounded-full bg-surface-low border border-sand hover:bg-surface-high text-espresso text-xs font-semibold transition-colors whitespace-nowrap">
+                <button type="button" onclick="setProcessFilter('<?= e($prosesName) ?>')" data-proses="<?= e($prosesName) ?>" class="filter-tab px-3 py-1 rounded-full bg-surface-low border border-sand hover:bg-surface-mid text-espresso text-xs font-semibold transition-colors whitespace-nowrap">
                   <?= e($prosesName) ?> (<?= $prosesCounts[$prosesName] ?>)
                 </button>
               <?php endforeach; ?>
             </div>
 
-            <span id="catalog-count-label" class="text-xs text-muted font-medium whitespace-nowrap tabular-nums">
-              Menampilkan <?= count($beans) ?> dari <?= count($beans) ?> varian
-            </span>
+            <button
+              type="button"
+              onclick="toggleProcessGuidePanel()"
+              id="btn-toggle-process-guide"
+              class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-terracotta-soft text-[#8F3F27] text-xs font-bold hover:bg-[#f6ded5] transition-colors whitespace-nowrap"
+            >
+              <span class="material-symbols-outlined text-[15px]">help</span>
+              <span>Apa beda tiap proses?</span>
+              <span class="material-symbols-outlined text-[15px]" id="icon-toggle-process-guide">expand_more</span>
+            </button>
           </div>
 
-          <div id="proses-guide-panel" class="bg-paper border border-sand rounded-xl p-4 space-y-2.5 shadow-sm">
+          <div id="proses-guide-panel" class="hidden pt-2 border-t border-sand/70 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="text-xs font-bold text-espresso flex items-center gap-1.5">
-                <span class="material-symbols-outlined text-[16px] text-terracotta">info</span>
-                <span>Apa beda proses <span class="text-terracotta" id="proses-guide-title">Natural, Washed, Honey &amp; Anaerobic</span>?</span>
-              </span>
+              <span class="text-xs font-bold text-espresso" id="proses-guide-title">Natural, Washed, Honey &amp; Anaerobic</span>
               <span class="text-[11px] text-muted" id="proses-guide-subtitle">Metode pasca-panen memengaruhi tingkat manis, keasaman, dan ketebalan rasa beans.</span>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5" id="proses-guide-grid">
@@ -565,13 +512,11 @@ require __DIR__ . '/partials/head.php';
                   type="button"
                   onclick="setProcessFilter('<?= e($pName) ?>')"
                   data-guide-proses="<?= e($pName) ?>"
-                  class="proses-guide-card text-left p-3 rounded-lg bg-surface-low border border-sand hover:border-espresso/40 transition-all space-y-1"
+                  class="proses-guide-card text-left p-3 rounded-xl bg-surface-low border border-sand hover:border-espresso/40 transition-all space-y-1"
                 >
-                  <div class="flex items-center justify-between gap-1">
-                    <span class="text-xs font-bold text-espresso"><?= e($pDetail['judul']) ?></span>
-                  </div>
+                  <span class="text-xs font-bold text-espresso block"><?= e($pDetail['judul']) ?></span>
                   <p class="text-[11px] text-muted leading-snug"><?= e($pDetail['cara_proses']) ?></p>
-                  <p class="text-[11px] text-espresso/85 leading-snug"><strong class="text-terracotta">Rasa:</strong> <?= e($pDetail['karakter_rasa']) ?></p>
+                  <p class="text-[11px] text-espresso/90 leading-snug"><strong class="text-terracotta">Rasa:</strong> <?= e($pDetail['karakter_rasa']) ?></p>
                 </button>
               <?php endforeach; ?>
             </div>
@@ -579,29 +524,32 @@ require __DIR__ . '/partials/head.php';
         </div>
 
         <?php if (empty($beans)): ?>
-          <div class="bg-paper border border-sand rounded-xl p-10 text-center text-muted">
+          <div class="bg-paper border border-sand rounded-2xl p-10 text-center text-muted">
             Belum ada data biji kopi di katalog. Silakan tambahkan melalui Dashboard Admin.
           </div>
         <?php else: ?>
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-7" id="beans-grid">
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="beans-grid">
             <?php foreach ($beans as $bean): ?>
               <?php
                 $beanId = (int) $bean['id'];
                 $stok = (int) $bean['stok_gram'];
                 $isOut = $stok < $minRatio;
                 $isLow = !$isOut && $stok < 100;
-                $notes = array_filter(array_map('trim', explode(',', (string) $bean['tasting_notes'])));
+                $cardMoods = $classifyBeanMoods((string) $bean['tasting_notes']);
+                $cardProcessProfile = getProcessProfile((string) $bean['proses']);
+                $cardFlavorTargets = buildBeanFlavorTargets((string) $bean['tasting_notes'], (string) $bean['proses']);
               ?>
               <article
-                class="bean-card group bg-paper border border-sand rounded-xl overflow-hidden shadow-sm hover:shadow-ambient hover:-translate-y-0.5 hover:border-[#C9BFB0] transition-all duration-300 flex flex-col justify-between h-full"
+                class="bean-card group bg-paper border border-sand rounded-2xl overflow-hidden shadow-xs hover:shadow-ambient hover:-translate-y-0.5 hover:border-[#CEC4B4] transition-all duration-300 flex flex-col justify-between h-full"
                 data-bean-id="<?= $beanId ?>"
                 data-proses="<?= e($bean['proses']) ?>"
+                data-moods="<?= e(implode(',', $cardMoods)) ?>"
                 data-search="<?= e(strtolower($bean['nama_kopi'] . ' ' . $bean['origin'] . ' ' . $bean['tasting_notes'] . ' ' . $bean['proses'])) ?>"
               >
                 <div class="flex-1 flex flex-col">
-                  <!-- Gambar Beans (Utuh tanpa terpotong) -->
+                  <!-- Gambar Beans Utuh -->
                   <?php $beanImgUrl = resolveBeanImageUrl((string) $bean['gambar_url']); ?>
-                  <div class="relative aspect-[4/3] w-full bg-[radial-gradient(circle_at_center,#3B281E_0%,#1C110B_100%)] overflow-hidden">
+                  <div class="relative aspect-[4/3] w-full bg-[radial-gradient(circle_at_center,#3B281E_0%,#120C09_100%)] overflow-hidden">
                     <img
                       src="<?= e($beanImgUrl) ?>"
                       alt="<?= e($bean['nama_kopi']) ?>"
@@ -610,18 +558,18 @@ require __DIR__ . '/partials/head.php';
                       decoding="async"
                       onerror="this.style.display='none'"
                     />
-                    <div class="absolute inset-x-0 top-0 z-20 h-16 bg-gradient-to-b from-espresso-dark/35 to-transparent pointer-events-none"></div>
+                    <div class="absolute inset-x-0 top-0 z-20 h-14 bg-gradient-to-b from-espresso-dark/40 to-transparent pointer-events-none"></div>
                     <div class="absolute top-3 left-3 z-30">
-                      <span class="px-2.5 py-1 rounded-full bg-white/95 text-espresso text-[11px] font-bold uppercase tracking-wider border border-sand shadow-sm">
+                      <span class="px-2.5 py-1 rounded-full bg-white/95 text-espresso font-mono-tech text-[10px] font-bold uppercase tracking-wider border border-sand shadow-xs">
                         <?= e($bean['proses']) ?>
                       </span>
                     </div>
                     <div class="absolute top-3 right-3 z-30">
                       <span
                         id="stock-badge-<?= $beanId ?>"
-                        class="px-2.5 py-1 rounded-full text-[11px] font-semibold tabular-nums border shadow-sm <?= $isOut ? 'bg-[#FFEBEE] text-[#93000A] border-[#F5C6CB]' : ($isLow ? 'bg-terracotta-soft text-[#8F3F27] border-[#F3D1C4]' : 'bg-white/95 text-espresso border-sand') ?>"
+                        class="px-2.5 py-1 rounded-full font-mono-tech text-[11px] font-semibold border shadow-xs <?= $isOut ? 'bg-[#FFEBEE] text-[#93000A] border-[#F5C6CB]' : ($isLow ? 'bg-terracotta-soft text-[#8F3F27] border-[#F3D1C4]' : 'bg-white/95 text-espresso border-sand') ?>"
                       >
-                        <?= $isOut ? 'Stok Habis (' . $stok . 'g)' : ($isLow ? 'Menipis • ' . $stok . 'g' : 'Stok ' . number_format($stok, 0, ',', '.') . 'g') ?>
+                        <?= $isOut ? 'Habis (0g)' : ($isLow ? 'Menipis • ' . $stok . 'g' : number_format($stok, 0, ',', '.') . 'g') ?>
                       </span>
                     </div>
                   </div>
@@ -630,16 +578,19 @@ require __DIR__ . '/partials/head.php';
                   <div class="p-5 flex-1 flex flex-col justify-between gap-4">
                     <div class="space-y-3">
                       <div>
-                        <span class="font-editorial italic text-sm text-muted block"><?= e($bean['origin']) ?></span>
-                        <h3 class="font-editorial text-2xl font-medium text-espresso group-hover:text-terracotta transition-colors leading-snug">
+                        <span class="font-mono-tech text-[11px] text-outline block uppercase tracking-wide"><?= e($bean['origin']) ?></span>
+                        <h3 class="text-xl font-extrabold text-espresso group-hover:text-terracotta transition-colors leading-snug mt-0.5">
                           <?= e($bean['nama_kopi']) ?>
                         </h3>
+                        <p class="text-[11px] text-muted mt-1 leading-snug">
+                          <strong class="text-espresso"><?= e($cardProcessProfile['judul']) ?>:</strong> <?= e($cardProcessProfile['karakter_rasa']) ?>
+                        </p>
                       </div>
 
-                      <?php $cardFlavorTargets = buildBeanFlavorTargets((string) $bean['tasting_notes'], (string) $bean['proses']); ?>
+                      <!-- 1-Tap Flavor & Temp Chips -->
                       <div class="space-y-1.5">
-                        <span class="block text-[10px] font-bold uppercase tracking-wider text-muted">
-                          Fokus rasa (seduh manual filter/press):
+                        <span class="block text-[10px] font-bold uppercase tracking-wider text-outline">
+                          Tonjolkan rasa (manual brew):
                         </span>
                         <div class="flex flex-wrap gap-1.5">
                           <?php foreach ($cardFlavorTargets as $ft): ?>
@@ -648,37 +599,34 @@ require __DIR__ . '/partials/head.php';
                               <?= $isOut ? 'disabled' : '' ?>
                               onclick="openOrderDrawer(<?= $beanId ?>, null, <?= e(json_encode($ft['rasa'])) ?>)"
                               title="<?= e($ft['penjelasan']) ?>"
-                              class="bean-flavor-btn-<?= $beanId ?> px-2.5 py-1 rounded-full bg-white border border-sand text-xs text-espresso transition-colors inline-flex items-center gap-1 <?= $isOut ? 'opacity-60 cursor-not-allowed' : 'hover:border-terracotta hover:bg-terracotta-soft/50' ?>"
+                              class="bean-flavor-btn-<?= $beanId ?> px-2.5 py-1 rounded-full bg-surface-low border border-sand text-xs text-espresso transition-colors inline-flex items-center gap-1 <?= $isOut ? 'opacity-50 cursor-not-allowed' : 'hover:border-terracotta hover:bg-terracotta-soft/70' ?>"
                             >
-                              <span class="font-medium"><?= e($ft['rasa']) ?></span>
-                              <span class="text-[10px] font-bold text-terracotta tabular-nums">• <?= (int) $ft['suhu'] ?>°C</span>
+                              <span class="font-semibold"><?= e($ft['rasa']) ?></span>
+                              <span class="font-mono-tech text-[10px] font-bold text-terracotta">• <?= (int) $ft['suhu'] ?>°C</span>
                             </button>
                           <?php endforeach; ?>
                         </div>
                       </div>
-                      <?php $cardProcessProfile = getProcessProfile((string) $bean['proses']); ?>
-                      <div class="text-[11px] text-muted leading-relaxed space-y-0.5">
-                        <p><strong class="text-espresso"><?= e($cardProcessProfile['judul']) ?>:</strong> <?= e($cardProcessProfile['cara_proses']) ?></p>
-                        <p><strong class="text-terracotta">Karakter rasa:</strong> <?= e($cardProcessProfile['karakter_rasa']) ?></p>
-                      </div>
                     </div>
 
-                    <div class="bg-surface-low border border-sand/80 rounded-lg px-3.5 py-2.5 text-xs text-muted flex items-center justify-between">
-                      <span>Estimasi porsi (<?= (int) $minRatio ?>g/cup)</span>
-                      <strong class="text-espresso tabular-nums" id="cup-est-<?= $beanId ?>">
+                    <div class="flex items-center justify-between text-[11px] text-muted pt-1">
+                      <span>Estimasi seduh (<?= (int) $minRatio ?>g/cup)</span>
+                      <strong class="font-mono-tech text-espresso" id="cup-est-<?= $beanId ?>">
                         ≈ <?= intdiv($stok, max(1, $minRatio)) ?> cangkir
                       </strong>
                     </div>
                   </div>
                 </div>
 
-                <!-- Harga & Tombol Pilih -->
-                <div class="px-5 py-4 flex items-center justify-between gap-3 border-t border-sand/80 bg-surface/50">
+                <!-- Harga & CTA -->
+                <div class="px-5 py-4 flex items-center justify-between gap-3 border-t border-sand/80 bg-surface">
                   <div class="min-w-0">
-                    <span class="text-[10px] uppercase tracking-wider text-muted font-semibold block">Harga Kopi / Cup</span>
-                    <span class="text-lg font-bold text-espresso tabular-nums"><?= e(formatRupiah((int) $bean['harga'])) ?></span>
-                    <span class="text-[11px] text-muted block tabular-nums mt-0.5">
-                      Harga Beans: <strong class="font-semibold text-espresso/80"><?= e(formatRupiah((int) ($bean['harga_per_kg'] ?? 250000))) ?>/kg</strong>
+                    <div class="flex items-baseline gap-1">
+                      <span class="text-lg font-extrabold text-espresso tabular-nums"><?= e(formatRupiah((int) $bean['harga'])) ?></span>
+                      <span class="text-[11px] text-outline font-medium">/ cup</span>
+                    </div>
+                    <span class="text-[11px] text-muted block tabular-nums">
+                      Beans <?= e(formatRupiah((int) ($bean['harga_per_kg'] ?? 250000))) ?>/kg
                     </span>
                   </div>
                   <button
@@ -686,42 +634,36 @@ require __DIR__ . '/partials/head.php';
                     id="btn-order-bean-<?= $beanId ?>"
                     onclick="openOrderDrawer(<?= $beanId ?>)"
                     <?= $isOut ? 'disabled' : '' ?>
-                    class="px-4 py-2.5 rounded-lg text-xs font-semibold tracking-wide transition-colors flex items-center gap-1.5 whitespace-nowrap <?= $isOut ? 'bg-surface-mid text-outline cursor-not-allowed' : 'bg-espresso hover:bg-terracotta text-cream shadow-sm' ?>"
+                    class="px-5 py-2.5 rounded-full text-xs font-bold tracking-wide transition-colors inline-flex items-center gap-1.5 whitespace-nowrap <?= $isOut ? 'bg-surface-mid text-outline cursor-not-allowed' : 'bg-espresso hover:bg-terracotta text-cream shadow-xs' ?>"
                   >
-                    <span><?= $isOut ? 'Stok Habis' : 'Pilih Beans' ?></span>
-                    <span class="material-symbols-outlined text-[16px]">coffee</span>
+                    <span><?= $isOut ? 'Habis' : 'Pilih' ?></span>
+                    <span class="material-symbols-outlined text-[15px]">arrow_forward</span>
                   </button>
                 </div>
               </article>
             <?php endforeach; ?>
           </div>
-          <p id="empty-filter-msg" class="hidden text-center text-sm text-muted py-10 bg-paper border border-sand rounded-xl">
-            Tidak ada biji kopi yang sesuai dengan filter pencarian Anda.
+          <p id="empty-filter-msg" class="hidden text-center text-sm text-muted py-10 bg-paper border border-sand rounded-2xl">
+            Tidak ada beans yang cocok dengan filter mood/pencarianmu. Coba klik "Semua Rasa".
           </p>
         <?php endif; ?>
       </section>
 
-      <!-- Section 4: Teknik Penyeduhan Tersedia -->
-      <section id="teknik-seduh" class="scroll-mt-28 space-y-6">
-        <div class="space-y-4">
-          <div class="space-y-1.5">
-            <span class="text-[11px] font-bold uppercase tracking-[0.18em] text-terracotta block">Langkah 2 • Metode Ekstraksi &amp; Sajian</span>
-            <h2 class="font-editorial text-3xl sm:text-4xl text-espresso font-medium leading-tight">Pilih Teknik Penyeduhan</h2>
+      <!-- =================================================================== -->
+      <!-- SECTION 3: TEKNIK PENYEDUHAN (LANGKAH 2)                            -->
+      <!-- =================================================================== -->
+      <section id="teknik-seduh" class="scroll-mt-24 space-y-5">
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div class="space-y-1">
+            <span class="font-mono-tech text-[11px] font-bold uppercase tracking-wider text-terracotta block">Step 02 • Alat &amp; Sajian</span>
+            <h2 class="text-2xl sm:text-4xl font-extrabold text-espresso tracking-tight">Pilih Teknik Penyeduhan</h2>
             <p class="text-sm text-muted max-w-2xl">
-              Kenali perbedaan tiap alat dan minuman — mulai dari pour-over yang menjaga kemurnian rasa hingga espresso &amp; susu.
+              Setiap alat mengekstrak karakter berbeda — dari pour-over yang bersih hingga espresso &amp; susu creamy.
             </p>
           </div>
-
-          <div class="bg-paper border border-sand rounded-xl p-4 sm:p-5 flex items-start gap-3.5 shadow-sm">
-            <div class="w-9 h-9 rounded-full bg-terracotta-soft text-terracotta flex items-center justify-center shrink-0 mt-0.5">
-              <span class="material-symbols-outlined text-[20px]">science</span>
-            </div>
-            <div class="text-xs sm:text-sm text-muted leading-relaxed">
-              <strong class="text-espresso block mb-0.5">Apakah teknik penyeduhan memengaruhi rasa beans?</strong>
-              <span>
-                <strong class="text-terracotta">Ya, sangat memengaruhi.</strong> Filter kertas (<em>V60, Kalita, Syphon</em>) menjaga aroma bunga/buah dan rasa asli beans tetap jernih; tanpa filter kertas (<em>French Press</em>) membuat minyak alami kopi terbawa sehingga body lebih tebal dan keasaman terasa lebih halus; sementara berbasis tekanan/susu (<em>Americano, Latte</em>) mengubah profil rasa menjadi lebih bold atau creamy manis.
-              </span>
-            </div>
+          <div class="px-4 py-2.5 rounded-2xl bg-paper border border-sand text-xs text-muted flex items-center gap-2.5 max-w-xl">
+            <span class="material-symbols-outlined text-[18px] text-terracotta shrink-0">science</span>
+            <span><strong class="text-espresso">Filter kertas</strong> = rasa asli jernih; <strong class="text-espresso">Press</strong> = body tebal; <strong class="text-espresso">Espresso/Latte</strong> = intens &amp; creamy.</span>
           </div>
         </div>
 
@@ -735,10 +677,9 @@ require __DIR__ . '/partials/head.php';
               $methodHabis = $methodStok !== null && $methodStok <= 0;
               $methodMenipis = $methodStok !== null && $methodStok > 0 && $methodStok <= 3;
             ?>
-            <div class="group bg-paper border border-sand rounded-xl overflow-hidden flex flex-col justify-between hover:border-[#C9BFB0] hover:shadow-ambient hover:-translate-y-0.5 transition-all duration-300">
+            <div class="group bg-paper border border-sand rounded-2xl overflow-hidden flex flex-col justify-between hover:border-[#CEC4B4] hover:shadow-ambient hover:-translate-y-0.5 transition-all duration-300">
               <div class="flex-1 flex flex-col">
-                <!-- Foto Teknik Penyeduhan (Utuh tanpa terpotong) -->
-                <div class="relative aspect-[4/3] w-full bg-[radial-gradient(circle_at_center,#3B281E_0%,#1C110B_100%)] overflow-hidden">
+                <div class="relative aspect-[4/3] w-full bg-[radial-gradient(circle_at_center,#3B281E_0%,#120C09_100%)] overflow-hidden">
                   <img
                     src="<?= e($methodImgUrl) ?>"
                     alt="Teknik seduh <?= e($m['nama_metode']) ?>"
@@ -747,9 +688,9 @@ require __DIR__ . '/partials/head.php';
                     decoding="async"
                     onerror="this.style.display='none'"
                   />
-                  <div class="absolute inset-x-0 top-0 z-20 h-14 bg-gradient-to-b from-espresso-dark/35 to-transparent pointer-events-none"></div>
+                  <div class="absolute inset-x-0 top-0 z-20 h-14 bg-gradient-to-b from-espresso-dark/40 to-transparent pointer-events-none"></div>
                   <div class="absolute top-3 left-3 z-30">
-                    <span class="px-2.5 py-1 rounded-full border text-[10px] font-bold uppercase tracking-wider shadow-sm <?= e($methodProfile['badge_class']) ?>">
+                    <span class="px-2.5 py-1 rounded-full border text-[10px] font-bold uppercase tracking-wider shadow-xs <?= e($methodProfile['badge_class']) ?>">
                       <?= e($methodProfile['dampak_badge']) ?>
                     </span>
                   </div>
@@ -757,67 +698,61 @@ require __DIR__ . '/partials/head.php';
                     <?php if ($methodStok !== null): ?>
                       <span
                         id="method-card-badge-<?= $mId ?>"
-                        class="px-2.5 py-1 rounded-full text-[11px] font-semibold tabular-nums border shadow-sm <?= $methodHabis ? 'bg-[#FFEBEE] text-[#93000A] border-[#F5C6CB]' : ($methodMenipis ? 'bg-terracotta-soft text-[#8F3F27] border-[#F3D1C4]' : 'bg-white/95 text-espresso border-sand') ?>"
+                        class="px-2.5 py-1 rounded-full font-mono-tech text-[11px] font-semibold border shadow-xs <?= $methodHabis ? 'bg-[#FFEBEE] text-[#93000A] border-[#F5C6CB]' : ($methodMenipis ? 'bg-terracotta-soft text-[#8F3F27] border-[#F3D1C4]' : 'bg-white/95 text-espresso border-sand') ?>"
                       >
-                        <?= $methodHabis ? 'Habis (0 porsi)' : 'Sisa ' . $methodStok . ' porsi' ?>
+                        <?= $methodHabis ? 'Habis (0)' : 'Sisa ' . $methodStok ?>
                       </span>
                     <?php else: ?>
-                      <span class="px-2.5 py-1 rounded-full bg-espresso/95 text-cream text-[11px] font-semibold tabular-nums shadow-sm">
-                        ~<?= (int) $m['estimasi_menit'] ?> menit
+                      <span class="px-2.5 py-1 rounded-full bg-espresso/95 text-cream font-mono-tech text-[11px] font-semibold shadow-xs">
+                        ~<?= (int) $m['estimasi_menit'] ?>m
                       </span>
                     <?php endif; ?>
                   </div>
                 </div>
 
-                <div class="p-5 flex-1 flex flex-col justify-between gap-3.5">
-                  <div class="space-y-2.5">
+                <div class="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3">
+                  <div class="space-y-2">
                     <div>
-                      <span class="text-[10px] font-semibold uppercase tracking-wider text-muted block"><?= e($methodProfile['kategori']) ?></span>
-                      <h3 class="font-editorial text-2xl font-medium text-espresso group-hover:text-terracotta transition-colors">
+                      <span class="font-mono-tech text-[10px] font-semibold uppercase tracking-wider text-outline block"><?= e($methodProfile['kategori']) ?></span>
+                      <h3 class="text-xl font-extrabold text-espresso group-hover:text-terracotta transition-colors">
                         <?= e($m['nama_metode']) ?>
                       </h3>
                     </div>
 
-                    <div class="space-y-2 text-xs leading-relaxed">
-                      <p class="text-muted">
-                        <strong class="text-espresso">Perbedaan:</strong> <?= e($methodProfile['perbedaan']) ?>
-                      </p>
-                      <p class="text-muted bg-white border border-sand rounded-lg p-2.5">
-                        <strong class="text-terracotta">Pengaruh ke rasa:</strong> <?= e($methodProfile['pengaruh_rasa']) ?>
-                      </p>
-                    </div>
+                    <p class="text-xs text-muted leading-relaxed">
+                      <strong class="text-espresso">Beda:</strong> <?= e($methodProfile['perbedaan']) ?>
+                    </p>
+                    <p class="text-xs text-muted bg-surface-low border border-sand rounded-xl p-2.5 leading-relaxed">
+                      <strong class="text-terracotta">Ke rasa:</strong> <?= e($methodProfile['pengaruh_rasa']) ?>
+                    </p>
                   </div>
 
-                  <div class="bg-surface-low border border-sand/80 rounded-lg p-3 space-y-1 text-xs text-muted">
-                    <div class="flex justify-between">
-                      <span>Takaran Beans:</span>
-                      <strong class="text-espresso tabular-nums"><?= (int) $m['rasio_kopi_gram'] ?>g</strong>
-                    </div>
-                    <div class="flex justify-between">
-                      <span>Biaya Teknik:</span>
-                      <strong class="text-espresso tabular-nums"><?= (int) $m['biaya_tambahan'] > 0 ? '+' . e(formatRupiah((int) $m['biaya_tambahan'])) : 'Termasuk' ?></strong>
-                    </div>
-                    <?php if ($methodStok !== null): ?>
-                      <div class="flex justify-between pt-1 border-t border-sand/60">
-                        <span>Persediaan Batch:</span>
-                        <strong id="method-card-stock-<?= $mId ?>" class="tabular-nums <?= $methodHabis ? 'text-[#93000A]' : ($methodMenipis ? 'text-[#8F3F27]' : 'text-sage-text') ?>">
-                          <?= $methodHabis ? 'Habis (0 porsi)' : 'Terbatas • ' . $methodStok . ' porsi' ?>
-                        </strong>
-                      </div>
-                    <?php endif; ?>
+                  <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-surface-low border border-sand/80 font-mono-tech text-[11px] text-espresso">
+                    <span>Dosis <?= (int) $m['rasio_kopi_gram'] ?>g</span>
+                    <span class="font-bold <?= (int) $m['biaya_tambahan'] > 0 ? 'text-terracotta' : 'text-sage-text' ?>">
+                      <?= (int) $m['biaya_tambahan'] > 0 ? '+' . e(formatRupiah((int) $m['biaya_tambahan'])) : 'Termasuk' ?>
+                    </span>
                   </div>
+                  <?php if ($methodStok !== null): ?>
+                    <div class="flex justify-between text-xs px-1">
+                      <span class="text-muted">Batch harian:</span>
+                      <strong id="method-card-stock-<?= $mId ?>" class="font-mono-tech <?= $methodHabis ? 'text-[#93000A]' : ($methodMenipis ? 'text-[#8F3F27]' : 'text-sage-text') ?>">
+                        <?= $methodHabis ? 'Habis (0 porsi)' : 'Terbatas • ' . $methodStok . ' porsi' ?>
+                      </strong>
+                    </div>
+                  <?php endif; ?>
                 </div>
               </div>
 
-              <div class="px-5 pb-5">
+              <div class="px-4 sm:px-5 pb-4 sm:pb-5">
                 <button
                   type="button"
                   id="btn-use-method-<?= $mId ?>"
                   onclick="openOrderDrawer(null, <?= $mId ?>)"
                   <?= $methodHabis ? 'disabled' : '' ?>
-                  class="w-full py-2.5 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 <?= $methodHabis ? 'bg-surface-mid text-outline cursor-not-allowed' : 'bg-surface-high hover:bg-espresso text-espresso hover:text-cream' ?>"
+                  class="w-full py-2.5 rounded-full text-xs font-bold transition-colors flex items-center justify-center gap-1.5 <?= $methodHabis ? 'bg-surface-mid text-outline cursor-not-allowed' : 'bg-surface-low border border-sand hover:bg-espresso hover:border-espresso text-espresso hover:text-cream' ?>"
                 >
-                  <span><?= $methodHabis ? 'Persediaan Habis' : 'Gunakan ' . e($m['nama_metode']) ?></span>
+                  <span><?= $methodHabis ? 'Persediaan Habis' : 'Pakai ' . e($m['nama_metode']) ?></span>
                   <span class="material-symbols-outlined text-[15px]">arrow_forward</span>
                 </button>
               </div>
@@ -826,30 +761,146 @@ require __DIR__ . '/partials/head.php';
         </div>
       </section>
 
-      <!-- Section 5: Filosofi Slow Bar -->
-      <section id="filosofi-section" class="scroll-mt-28 bg-paper border border-sand rounded-xl p-6 lg:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      <!-- =================================================================== -->
+      <!-- SECTION 4: ANTREAN SEDUH LIVE                                       -->
+      <!-- =================================================================== -->
+      <section id="antrean-section" class="scroll-mt-24 bg-paper border border-sand rounded-3xl p-5 sm:p-8 shadow-xs space-y-6">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-sand pb-4">
+          <div class="flex items-start gap-3">
+            <span class="w-3 h-3 rounded-full bg-terracotta animate-pulse mt-1.5 shrink-0"></span>
+            <div>
+              <span class="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-outline block">Live Bar Monitor</span>
+              <h2 class="text-2xl font-extrabold text-espresso tracking-tight">Antrean Seduh Real-Time</h2>
+              <p class="text-xs sm:text-sm text-muted">
+                Otomatis sinkron setiap 5 detik — pantau progress racikan kopimu dari meja.
+              </p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <span class="px-3.5 py-1.5 rounded-full bg-surface-low border border-sand font-mono-tech text-xs font-semibold text-espresso" id="live-clock-badge">
+              Waktu Bar: <?= date('H:i') ?> WIB
+            </span>
+            <button type="button" onclick="refreshLiveQueue(true)" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-espresso hover:bg-terracotta text-xs font-bold text-cream transition-colors">
+              <span class="material-symbols-outlined text-[15px]">sync</span>
+              <span>Segarkan</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5" id="live-queue-grid">
+          <!-- Kolom 1: Menunggu -->
+          <div class="bg-surface-low border border-sand rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-espresso flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[17px] text-outline">hourglass_empty</span>
+                Menunggu (<span id="count-menunggu"><?= count($groupedQueue['Menunggu']) ?></span>)
+              </span>
+              <span class="font-mono-tech text-[11px] text-outline">Dalam Antrean</span>
+            </div>
+            <div class="space-y-2.5" id="col-menunggu">
+              <?php if (empty($groupedQueue['Menunggu'])): ?>
+                <p class="text-xs text-muted italic py-4 text-center">Belum ada pesanan menunggu.</p>
+              <?php else: ?>
+                <?php foreach ($groupedQueue['Menunggu'] as $ord): ?>
+                  <div class="bg-paper border border-sand rounded-xl p-3 space-y-1">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-mono-tech text-xs font-bold text-espresso"><?= e($ord['kode_pesanan']) ?> • <?= e(formatJamSingkat((string) $ord['created_at'])) ?></span>
+                      <span class="text-[11px] px-2 py-0.5 rounded-full bg-surface-mid text-espresso font-semibold"><?= e($ord['nama_metode']) ?></span>
+                    </div>
+                    <p class="text-sm font-bold text-espresso"><?= e($ord['nama_kopi']) ?></p>
+                    <?php if (!empty($ord['catatan'])): ?>
+                      <p class="text-[11px] text-[#8F3F27] font-medium"><?= e($ord['catatan']) ?></p>
+                    <?php endif; ?>
+                  </div>
+                <?php endforeach; ?>
+              <?php endif; ?>
+            </div>
+          </div>
+
+          <!-- Kolom 2: Sedang Diseduh -->
+          <div class="bg-surface border-2 border-[#E9BFB1] rounded-2xl p-4 space-y-3 shadow-xs">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-terracotta flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-terracotta animate-pulse"></span>
+                Sedang Diseduh (<span id="count-seduh"><?= count($groupedQueue['Sedang Diseduh']) ?></span>)
+              </span>
+              <span class="font-mono-tech text-[11px] font-bold text-terracotta">Pouring Live</span>
+            </div>
+            <div class="space-y-2.5" id="col-seduh">
+              <?php if (empty($groupedQueue['Sedang Diseduh'])): ?>
+                <p class="text-xs text-muted italic py-4 text-center">Barista siap menyeduh pesanan berikutnya.</p>
+              <?php else: ?>
+                <?php foreach ($groupedQueue['Sedang Diseduh'] as $ord): ?>
+                  <div class="bg-terracotta-soft/75 border border-[#F3D1C4] rounded-xl p-3 space-y-1">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-mono-tech text-xs font-bold text-[#8F3F27]"><?= e($ord['kode_pesanan']) ?> • <?= e(formatJamSingkat((string) $ord['created_at'])) ?></span>
+                      <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-terracotta text-white font-bold"><?= e($ord['nama_metode']) ?></span>
+                    </div>
+                    <p class="text-sm font-bold text-espresso"><?= e($ord['nama_kopi']) ?></p>
+                    <?php if (!empty($ord['catatan'])): ?>
+                      <p class="text-[11px] text-[#8F3F27] font-medium"><?= e($ord['catatan']) ?></p>
+                    <?php endif; ?>
+                    <p class="text-xs text-[#772F18]">Sedang diracik barista • Est. ~<?= (int) $ord['estimasi_menit'] ?> menit</p>
+                  </div>
+                <?php endforeach; ?>
+              <?php endif; ?>
+            </div>
+          </div>
+
+          <!-- Kolom 3: Selesai -->
+          <div class="bg-surface-low border border-sand rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-sage-text flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[17px] text-sage-text">check_circle</span>
+                Siap &amp; Selesai (<span id="count-selesai"><?= count($groupedQueue['Selesai']) ?></span>)
+              </span>
+              <span class="font-mono-tech text-[11px] text-outline">Hari Ini</span>
+            </div>
+            <div class="space-y-2.5" id="col-selesai">
+              <?php if (empty($groupedQueue['Selesai'])): ?>
+                <p class="text-xs text-muted italic py-4 text-center">Belum ada pesanan selesai hari ini.</p>
+              <?php else: ?>
+                <?php foreach ($groupedQueue['Selesai'] as $ord): ?>
+                  <div class="bg-sage-soft/75 border border-[#C2D6CD] rounded-xl p-3 space-y-1">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-mono-tech text-xs font-bold text-espresso"><?= e($ord['kode_pesanan']) ?> • <?= e(formatJamSingkat((string) $ord['created_at'])) ?></span>
+                      <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-white text-sage-text border border-[#C2D6CD] font-bold">Siap Disajikan</span>
+                    </div>
+                    <p class="text-sm font-semibold text-espresso"><?= e($ord['nama_kopi']) ?> • <?= e($ord['nama_metode']) ?></p>
+                  </div>
+                <?php endforeach; ?>
+              <?php endif; ?>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- SECTION 5: ETIKET MENIKMATI SEDUHAN                                 -->
+      <!-- =================================================================== -->
+      <section id="filosofi-section" class="scroll-mt-24 bg-paper border border-sand rounded-3xl p-6 lg:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
         <div class="lg:col-span-4 space-y-2">
-          <span class="text-[11px] uppercase tracking-[0.18em] text-terracotta font-bold">Etiket Menikmati Seduhan</span>
-          <h3 class="font-editorial text-3xl text-espresso font-medium">Meresapi Setiap Lapisan Suhu</h3>
-          <p class="font-editorial italic text-base text-muted">
-            Kopi filter manual bukanlah minuman instan. Karakter rasa bertransformasi dinamis saat suhu perlahan turun.
+          <span class="font-mono-tech text-[11px] uppercase tracking-wider text-terracotta font-bold">Slow Bar Etiquette</span>
+          <h3 class="text-2xl sm:text-3xl font-extrabold text-espresso tracking-tight">Meresapi Setiap Lapisan Suhu</h3>
+          <p class="font-editorial italic text-lg text-muted">
+            Kopi manual brew punya tiga babak rasa saat suhunya turun perlahan di gelasmu.
           </p>
         </div>
         <div class="lg:col-span-8 grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div class="p-4 bg-white border border-sand rounded-lg space-y-1.5">
-            <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded bg-surface-mid text-muted">1. Panas (65°C–70°C)</span>
-            <h4 class="text-sm font-bold text-espresso">Aroma &amp; Kelembutan</h4>
-            <p class="text-xs text-muted leading-relaxed">Uap pertama memancarkan aroma bunga, karamel, dan rasa manis dasar yang bersih.</p>
+          <div class="p-4 bg-surface-low border border-sand rounded-2xl space-y-1.5">
+            <span class="inline-block font-mono-tech text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-paper border border-sand text-espresso">1. Panas • 65–70°C</span>
+            <h4 class="text-sm font-bold text-espresso pt-1">Aroma &amp; Kelembutan</h4>
+            <p class="text-xs text-muted leading-relaxed">Uap awal membuka aroma floral, karamel, dan rasa manis dasar yang bersih.</p>
           </div>
-          <div class="p-4 bg-white border border-sand rounded-lg space-y-1.5">
-            <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded bg-surface-mid text-muted">2. Hangat (50°C–60°C)</span>
-            <h4 class="text-sm font-bold text-espresso">Karakter Buah (Acidity)</h4>
-            <p class="text-xs text-muted leading-relaxed">Keasaman buah beri, jeruk, dan persik mulai mekar dengan keseimbangan yang jernih.</p>
+          <div class="p-4 bg-surface-low border border-sand rounded-2xl space-y-1.5">
+            <span class="inline-block font-mono-tech text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-paper border border-sand text-espresso">2. Hangat • 50–60°C</span>
+            <h4 class="text-sm font-bold text-espresso pt-1">Karakter Buah Mekar</h4>
+            <p class="text-xs text-muted leading-relaxed">Keasaman segar citrus, peach, dan beri muncul paling seimbang dan jernih.</p>
           </div>
-          <div class="p-4 bg-white border border-sand rounded-lg space-y-1.5">
-            <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded bg-surface-mid text-muted">3. Sejuk (35°C–45°C)</span>
-            <h4 class="text-sm font-bold text-espresso">Sweet Aftertaste</h4>
-            <p class="text-xs text-muted leading-relaxed">Tetesan terakhir yang paling manis menyerupai madu bunga liar dan teh buah.</p>
+          <div class="p-4 bg-surface-low border border-sand rounded-2xl space-y-1.5">
+            <span class="inline-block font-mono-tech text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-paper border border-sand text-espresso">3. Sejuk • 35–45°C</span>
+            <h4 class="text-sm font-bold text-espresso pt-1">Sweet Aftertaste</h4>
+            <p class="text-xs text-muted leading-relaxed">Sesapan terakhir terasa paling manis menyerupai madu &amp; gula aren alami.</p>
           </div>
         </div>
       </section>
@@ -857,37 +908,66 @@ require __DIR__ . '/partials/head.php';
     </div>
   </main>
 
-  <!-- Slide-Over Order Drawer (Form Pemesanan Interaktif) -->
-  <div id="order-drawer" class="fixed inset-0 z-50 hidden pointer-events-none opacity-0 transition-opacity duration-300 justify-end" aria-hidden="true">
-    <div id="order-drawer-backdrop" onclick="closeOrderDrawer()" class="absolute inset-0 bg-espresso-dark/50 backdrop-blur-sm transition-opacity duration-300 opacity-0"></div>
+  <!-- Floating Bottom Quick-Order Dock -->
+  <div id="floating-order-dock" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-2rem)] max-w-md transition-all duration-300">
+    <div class="bg-espresso text-cream rounded-full px-4 py-2.5 shadow-float border border-white/10 flex items-center justify-between gap-3">
+      <div class="min-w-0 pl-1">
+        <span class="block text-xs font-bold text-white truncate">Racik Kopi Nusantara</span>
+        <span class="font-mono-tech text-[11px] text-[#DAC2B5] block truncate">Mulai <?= e(formatRupiah($minCupPrice)) ?> • Tanpa Antre Kasir</span>
+      </div>
+      <button
+        type="button"
+        onclick="openOrderDrawer()"
+        class="shrink-0 px-4 py-2 rounded-full bg-terracotta hover:bg-terracotta-dark text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+      >
+        <span>Pesan Cepat</span>
+        <span class="material-symbols-outlined text-[15px]">arrow_forward</span>
+      </button>
+    </div>
+  </div>
 
-    <div id="order-drawer-panel" class="relative w-full max-w-lg bg-surface h-full shadow-2xl overflow-y-auto transform translate-x-full transition-transform duration-300 ease-out pointer-events-auto p-6 sm:p-8 flex flex-col justify-between border-l border-sand">
-      <div class="space-y-6">
-        <div class="flex items-start justify-between border-b border-sand pb-4">
+  <!-- Slide-Over Drawer / Bottom Sheet Pemesanan -->
+  <div id="order-drawer" class="fixed inset-0 z-50 hidden pointer-events-none opacity-0 transition-opacity duration-300 items-end sm:items-stretch justify-end" aria-hidden="true">
+    <div id="order-drawer-backdrop" onclick="closeOrderDrawer()" class="absolute inset-0 bg-espresso-dark/60 backdrop-blur-sm transition-opacity duration-300 opacity-0"></div>
+
+    <div id="order-drawer-panel" class="relative w-full sm:max-w-xl bg-surface rounded-t-3xl sm:rounded-none max-h-[92vh] sm:max-h-none sm:h-full shadow-2xl transform translate-y-full sm:translate-y-0 sm:translate-x-full transition-transform duration-300 ease-out pointer-events-auto flex flex-col border-t sm:border-t-0 sm:border-l border-sand overflow-hidden">
+      <!-- Handle Mobile & Header Tetap -->
+      <div class="px-5 sm:px-7 pt-3 sm:pt-6 pb-4 bg-paper border-b border-sand shrink-0">
+        <div class="w-10 h-1 rounded-full bg-sand mx-auto mb-3 sm:hidden"></div>
+        <div class="flex items-start justify-between gap-3">
           <div>
-            <span class="text-[11px] font-bold uppercase tracking-widest text-terracotta">Pemesanan Slow Bar</span>
-            <h2 class="font-editorial text-2xl font-medium text-espresso" id="drawer-title">Pilih Beans &amp; Teknik Seduh</h2>
-            <p class="text-xs text-muted mt-0.5" id="drawer-subtitle">Cukup pilih biji kopi dan teknik penyeduhan favorit Anda.</p>
+            <span class="font-mono-tech text-[10px] font-bold uppercase tracking-widest text-terracotta">Instant Order • Slow Bar</span>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-espresso tracking-tight" id="drawer-title">Racik Pesanan Kopimu</h2>
+            <p class="text-xs text-muted mt-0.5" id="drawer-subtitle">Tap beans, pilih alat seduh, dan lihat suhu idealnya.</p>
           </div>
-          <button type="button" onclick="closeOrderDrawer()" class="w-9 h-9 rounded-full bg-surface-high hover:bg-sand flex items-center justify-center text-espresso transition-colors">
+          <button type="button" onclick="closeOrderDrawer()" class="w-9 h-9 rounded-full bg-surface-low hover:bg-sand flex items-center justify-center text-espresso transition-colors shrink-0">
             <span class="material-symbols-outlined text-[20px]">close</span>
           </button>
         </div>
+      </div>
 
-        <div id="order-error-banner" class="hidden px-4 py-3 rounded border bg-[#FFEBEE] border-[#F5C6CB] text-[#93000A] text-xs font-medium"></div>
+      <!-- Konten Form Scrollable -->
+      <form id="brew-order-form" action="/proses-order" method="POST" class="flex-1 flex flex-col min-h-0" onsubmit="submitOrderForm(event)">
+        <div class="flex-1 overflow-y-auto px-5 sm:px-7 py-5 space-y-6">
+          <div id="order-error-banner" class="hidden px-4 py-3 rounded-xl border bg-[#FFEBEE] border-[#F5C6CB] text-[#93000A] text-xs font-medium"></div>
 
-        <form id="brew-order-form" action="/proses-order" method="POST" class="space-y-6" onsubmit="submitOrderForm(event)">
-          <!-- 1. Pilih Beans -->
-          <div class="space-y-2">
-            <label for="order-bean-select" class="block text-xs font-bold uppercase tracking-wider text-espresso">
-              1. Pilih Beans
-            </label>
+          <!-- 1. Pilih Beans (Visual Quick-Tap + Dropdown Fallback) -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <label for="order-bean-select" class="block text-xs font-extrabold uppercase tracking-wider text-espresso">
+                1. Pilih Beans
+              </label>
+              <span class="text-[11px] text-outline">Tap kartu atau pilih di daftar</span>
+            </div>
+
+            <div id="drawer-beans-visual" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+
             <select
               id="order-bean-select"
               name="biji_kopi_id"
               required
               onchange="updateOrderCalculator()"
-              class="w-full h-11 px-3 rounded-lg bg-white border border-sand text-sm text-espresso focus:outline-none focus:border-espresso"
+              class="w-full h-10 px-3.5 rounded-xl bg-paper border border-sand text-xs sm:text-sm font-medium text-espresso focus:outline-none focus:border-espresso"
             >
               <?php foreach ($beans as $b): ?>
                 <?php $optOut = (int) $b['stok_gram'] < $minRatio; ?>
@@ -896,21 +976,22 @@ require __DIR__ . '/partials/head.php';
                 </option>
               <?php endforeach; ?>
             </select>
-            <div class="flex items-center gap-3 bg-surface-low border border-sand rounded-lg p-2.5">
-              <img id="drawer-bean-thumb" src="" alt="" class="w-12 h-12 rounded object-cover bg-surface-mid shrink-0" />
+
+            <div class="flex items-center gap-3 bg-paper border border-sand rounded-xl p-2.5">
+              <img id="drawer-bean-thumb" src="" alt="" class="w-12 h-12 rounded-lg object-cover bg-surface-mid shrink-0" />
               <div class="min-w-0 space-y-0.5">
-                <p class="text-xs text-muted" id="drawer-bean-meta"></p>
-                <p class="text-[11px] text-espresso/85 leading-snug" id="drawer-bean-process-note"></p>
+                <p class="text-xs font-semibold text-espresso" id="drawer-bean-meta"></p>
+                <p class="text-[11px] text-muted leading-snug" id="drawer-bean-process-note"></p>
               </div>
             </div>
           </div>
 
           <!-- 2. Pilih Teknik Penyeduhan -->
           <div class="space-y-2.5">
-            <span class="block text-xs font-bold uppercase tracking-wider text-espresso">
+            <span class="block text-xs font-extrabold uppercase tracking-wider text-espresso">
               2. Pilih Teknik Penyeduhan
             </span>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="drawer-methods-grid">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2" id="drawer-methods-grid">
               <?php foreach ($methods as $idx => $m): ?>
                 <?php
                   $mId = (int) $m['id'];
@@ -932,17 +1013,17 @@ require __DIR__ . '/partials/head.php';
                     <?= $drawerMethodHabis ? 'disabled' : '' ?>
                     onchange="updateOrderCalculator()"
                   />
-                  <img src="<?= e($drawerMethodImg) ?>" alt="<?= e($m['nama_metode']) ?>" class="w-11 h-11 rounded-lg object-cover shrink-0 bg-surface-mid" />
+                  <img src="<?= e($drawerMethodImg) ?>" alt="<?= e($m['nama_metode']) ?>" class="w-10 h-10 rounded-lg object-cover shrink-0 bg-surface-mid" />
                   <div class="min-w-0 flex-1">
                     <div class="flex items-center justify-between gap-1">
-                      <span class="font-semibold text-sm truncate"><?= e($m['nama_metode']) ?></span>
-                      <span class="text-[11px] opacity-80 tabular-nums shrink-0"><?= (int) $m['rasio_kopi_gram'] ?>g</span>
+                      <span class="font-bold text-sm truncate"><?= e($m['nama_metode']) ?></span>
+                      <span class="font-mono-tech text-[11px] opacity-80 shrink-0"><?= (int) $m['rasio_kopi_gram'] ?>g</span>
                     </div>
                     <div class="text-[10px] opacity-85 truncate">
-                      <?= $drawerMethodStok !== null ? ($drawerMethodHabis ? 'Persediaan Habis' : 'Terbatas • Sisa ' . $drawerMethodStok . ' porsi') : e($drawerProfile['dampak_badge']) ?>
+                      <?= $drawerMethodStok !== null ? ($drawerMethodHabis ? 'Persediaan Habis' : 'Sisa ' . $drawerMethodStok . ' porsi') : e($drawerProfile['dampak_badge']) ?>
                     </div>
-                    <div class="text-[10px] opacity-75 mt-0.5 flex items-center justify-between">
-                      <span>~<?= (int) $m['estimasi_menit'] ?> mnt</span>
+                    <div class="font-mono-tech text-[10px] opacity-75 mt-0.5 flex items-center justify-between">
+                      <span>~<?= (int) $m['estimasi_menit'] ?>m</span>
                       <span><?= (int) $m['biaya_tambahan'] > 0 ? '+' . e(formatRupiah((int) $m['biaya_tambahan'])) : 'Termasuk' ?></span>
                     </div>
                   </div>
@@ -950,32 +1031,31 @@ require __DIR__ . '/partials/head.php';
               <?php endforeach; ?>
             </div>
 
-            <!-- Penjelasan Perbedaan & Pengaruh ke Rasa Beans -->
-            <div id="drawer-method-insight" class="bg-white border border-sand rounded-xl p-3.5 space-y-1.5 text-xs">
+            <div id="drawer-method-insight" class="bg-paper border border-sand rounded-xl p-3 space-y-1 text-xs">
               <div class="flex items-center justify-between gap-2">
-                <span class="font-bold text-espresso uppercase tracking-wider text-[10px]" id="insight-category">-</span>
+                <span class="font-mono-tech font-bold text-espresso uppercase tracking-wider text-[10px]" id="insight-category">-</span>
                 <span class="px-2 py-0.5 rounded-full bg-terracotta-soft text-[#8F3F27] text-[10px] font-bold" id="insight-impact-badge">-</span>
               </div>
-              <p class="text-muted leading-relaxed">
-                <strong class="text-espresso">Perbedaan:</strong> <span id="insight-diff">-</span>
+              <p class="text-muted leading-snug">
+                <strong class="text-espresso">Beda alat:</strong> <span id="insight-diff">-</span>
               </p>
-              <p class="text-muted leading-relaxed">
-                <strong class="text-terracotta">Pengaruh ke rasa beans:</strong> <span id="insight-flavor">-</span>
+              <p class="text-muted leading-snug">
+                <strong class="text-terracotta">Pengaruh rasa:</strong> <span id="insight-flavor">-</span>
               </p>
             </div>
           </div>
 
-          <!-- 3. Pilih Fokus Rasa & Rekomendasi Suhu Seduh (Khusus Metode Manual Brew) -->
+          <!-- 3. Fokus Karakter Rasa & Suhu Seduh (Khusus Manual Brew) -->
           <div class="space-y-2" id="drawer-flavor-section">
-            <span class="block text-xs font-bold uppercase tracking-wider text-espresso">
+            <span class="block text-xs font-extrabold uppercase tracking-wider text-espresso">
               3. Tonjolkan Karakter Rasa &amp; Suhu Seduh
             </span>
             <div id="drawer-flavor-controls" class="space-y-2">
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2" id="drawer-flavor-targets"></div>
-              <div id="drawer-temp-insight" class="bg-white border border-sand rounded-xl p-3 flex items-start gap-2.5 text-xs">
-                <div class="px-2.5 py-1.5 rounded-lg bg-terracotta-soft text-[#8F3F27] font-bold text-center shrink-0">
-                  <span class="block text-sm leading-none tabular-nums" id="drawer-temp-badge">90°C</span>
-                  <span class="block text-[9px] mt-0.5 tabular-nums" id="drawer-temp-range">89°C–91°C</span>
+              <div id="drawer-temp-insight" class="bg-paper border border-sand rounded-xl p-3 flex items-start gap-2.5 text-xs">
+                <div class="px-2.5 py-1.5 rounded-lg bg-terracotta-soft text-[#8F3F27] font-mono-tech font-bold text-center shrink-0">
+                  <span class="block text-sm leading-none" id="drawer-temp-badge">90°C</span>
+                  <span class="block text-[9px] mt-0.5" id="drawer-temp-range">89°C–91°C</span>
                 </div>
                 <div class="min-w-0 space-y-0.5">
                   <span class="text-[10px] font-bold uppercase tracking-wider text-espresso block" id="drawer-temp-category">-</span>
@@ -990,73 +1070,83 @@ require __DIR__ . '/partials/head.php';
               </div>
             </div>
           </div>
+        </div>
 
-          <!-- Ringkasan Harga & Validasi Stok -->
-          <div class="bg-surface-low border border-sand rounded-xl p-4 space-y-2 text-xs">
+        <!-- Sticky Bottom Checkout Footer inside Drawer -->
+        <div class="px-5 sm:px-7 py-4 bg-paper border-t border-sand shrink-0 space-y-3">
+          <div class="space-y-1 text-xs">
             <div class="flex justify-between text-muted">
-              <span>Harga Kopi (Seduh / Cup)</span>
-              <span class="font-semibold text-espresso tabular-nums" id="summary-bean-price">Rp 0</span>
+              <span>Harga Kopi / Cup</span>
+              <span class="font-mono-tech font-semibold text-espresso" id="summary-bean-price">Rp 0</span>
             </div>
             <div class="flex justify-between text-muted text-[11px]">
-              <span>Harga Roasted Beans (Per kg)</span>
-              <span class="font-medium text-espresso/80 tabular-nums" id="summary-bean-kg-price">Rp 0/kg</span>
+              <span>Referensi Harga Beans / kg</span>
+              <span class="font-mono-tech text-espresso/80" id="summary-bean-kg-price">Rp 0/kg</span>
             </div>
             <div class="flex justify-between text-muted">
-              <span>Teknik Penyeduhan (<span id="summary-method-name">-</span>)</span>
-              <span class="font-semibold text-espresso tabular-nums" id="summary-method-fee">Rp 0</span>
+              <span>Teknik (<span id="summary-method-name">-</span>)</span>
+              <span class="font-mono-tech font-semibold text-espresso" id="summary-method-fee">Rp 0</span>
             </div>
             <div id="summary-flavor-temp-row" class="flex justify-between text-muted">
               <span>Fokus Rasa &amp; Suhu</span>
-              <span class="font-semibold text-terracotta tabular-nums" id="summary-flavor-temp">-</span>
+              <span class="font-mono-tech font-semibold text-terracotta" id="summary-flavor-temp">-</span>
             </div>
             <div class="flex justify-between text-muted">
-              <span>Takaran / Sisa Stok Beans</span>
-              <span class="font-semibold tabular-nums" id="summary-gram-check">-</span>
+              <span>Takaran / Sisa Stok</span>
+              <span class="font-mono-tech font-semibold" id="summary-gram-check">-</span>
             </div>
             <div id="summary-method-stock-row" class="hidden flex justify-between text-muted">
               <span>Persediaan Batch (<span id="summary-method-stock-name">-</span>)</span>
-              <span class="font-semibold tabular-nums" id="summary-method-stock-val">-</span>
-            </div>
-            <div class="pt-2 border-t border-sand flex justify-between items-center text-sm font-bold text-espresso">
-              <span>Total</span>
-              <span class="text-lg text-terracotta tabular-nums" id="summary-total-price">Rp 0</span>
+              <span class="font-mono-tech font-semibold" id="summary-method-stock-val">-</span>
             </div>
           </div>
 
-          <button
-            type="submit"
-            id="btn-submit-order"
-            class="w-full h-12 rounded-lg bg-terracotta hover:bg-terracotta-dark text-white font-semibold text-sm tracking-wide transition-colors flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <span class="material-symbols-outlined text-[18px]">local_cafe</span>
-            <span id="btn-submit-label">Seduh Sekarang</span>
-          </button>
-        </form>
-      </div>
+          <div class="flex items-center justify-between gap-4 pt-2 border-t border-sand">
+            <div>
+              <span class="text-[10px] uppercase tracking-wider text-outline font-bold block">Total Bayar</span>
+              <span class="font-mono-tech text-xl font-extrabold text-terracotta" id="summary-total-price">Rp 0</span>
+            </div>
+            <button
+              type="submit"
+              id="btn-submit-order"
+              class="flex-1 max-w-xs h-12 rounded-full bg-espresso hover:bg-terracotta text-cream font-bold text-sm tracking-wide transition-colors flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <span class="material-symbols-outlined text-[18px]">local_cafe</span>
+              <span id="btn-submit-label">Seduh Sekarang</span>
+            </button>
+          </div>
+        </div>
+      </form>
     </div>
   </div>
 
-  <!-- Toast Notifikasi -->
-  <div id="order-toast" class="fixed bottom-6 right-6 z-50 max-w-sm bg-espresso text-cream px-5 py-4 rounded-xl shadow-2xl border border-[#4E3829] flex items-start gap-3 transform translate-y-24 opacity-0 pointer-events-none transition-all duration-300">
+  <!-- Toast Notifikasi dengan Aksi Pantau Antrean -->
+  <div id="order-toast" class="fixed bottom-5 right-5 z-50 w-[calc(100%-2.5rem)] max-w-sm bg-espresso text-cream px-5 py-4 rounded-2xl shadow-float border border-white/15 flex items-start gap-3 transform translate-y-24 opacity-0 pointer-events-none transition-all duration-300">
     <div class="w-8 h-8 rounded-full bg-terracotta text-white flex items-center justify-center shrink-0 mt-0.5">
       <span class="material-symbols-outlined text-[18px]">check</span>
     </div>
-    <div>
-      <h4 class="text-sm font-bold text-white" id="toast-title">Pesanan Diterima</h4>
-      <p class="text-xs text-[#DAC2B5] mt-0.5" id="toast-body"></p>
+    <div class="min-w-0 flex-1 space-y-1.5">
+      <div>
+        <h4 class="text-sm font-bold text-white" id="toast-title">Pesanan Diterima</h4>
+        <p class="text-xs text-[#DAC2B5] mt-0.5 leading-snug" id="toast-body"></p>
+      </div>
+      <a href="#antrean-section" onclick="hideOrderToast()" class="inline-flex items-center gap-1 text-[11px] font-bold text-terracotta hover:text-white transition-colors">
+        <span>Pantau di Antrean Live</span>
+        <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+      </a>
     </div>
   </div>
 
   <footer class="w-full bg-surface-low border-t border-sand mt-12">
-    <div class="max-w-7xl mx-auto px-5 lg:px-12 py-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+    <div class="max-w-7xl mx-auto px-5 lg:px-10 py-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
       <div>
-        <h3 class="font-editorial text-2xl text-espresso">Kala Seduh Slow Bar</h3>
-        <p class="font-editorial italic text-sm text-muted">Menghargai waktu, suhu air, dan setiap tetes ekstraksi manual.</p>
+        <h3 class="text-xl font-extrabold text-espresso tracking-tight">Kala Seduh Slow Bar</h3>
+        <p class="font-editorial italic text-base text-muted">Menghargai waktu, suhu air, dan setiap tetes ekstraksi manual.</p>
       </div>
       <div class="text-xs text-muted space-y-1 md:text-right">
-        <p class="font-medium text-espresso">Buka Setiap Hari: 18.00 – 21.00 WIB (Last Order)</p>
+        <p class="font-semibold text-espresso">Buka Setiap Hari: 18.00 – 21.00 WIB (Last Order)</p>
         <p>Khusus Sabtu: 18.00 – 23.55 WIB (Last Order)</p>
-        <p class="pt-0.5">© <?= date('Y') ?> Kala Seduh Slow Bar</p>
+        <p class="pt-0.5 text-outline">© <?= date('Y') ?> Kala Seduh Slow Bar</p>
       </div>
     </div>
   </footer>
@@ -1067,6 +1157,7 @@ require __DIR__ . '/partials/head.php';
     const PROCESS_PROFILES = <?= json_encode(getAllProcessProfiles(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?>;
     const MIN_RATIO = <?= (int) $minRatio ?>;
     let activeProsesFilter = 'all';
+    let activeMoodFilter = 'all';
     let drawerCloseTimer = null;
     let toastTimer = null;
     let renderedFlavorBeanId = 0;
@@ -1089,14 +1180,38 @@ require __DIR__ . '/partials/head.php';
         .replace(/'/g, '&#39;');
     }
 
+    function toggleProcessGuidePanel(forceShow) {
+      const panel = document.getElementById('proses-guide-panel');
+      const icon = document.getElementById('icon-toggle-process-guide');
+      if (!panel) return;
+      const shouldShow = typeof forceShow === 'boolean' ? forceShow : panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !shouldShow);
+      if (icon) {
+        icon.textContent = shouldShow ? 'expand_less' : 'expand_more';
+      }
+    }
+
+    function setMoodFilter(mood) {
+      activeMoodFilter = mood;
+      document.querySelectorAll('.mood-tab').forEach((btn) => {
+        const isActive = btn.dataset.mood === mood;
+        if (isActive) {
+          btn.className = 'mood-tab px-3 py-1.5 rounded-full bg-terracotta text-white text-xs font-bold transition-colors whitespace-nowrap';
+        } else {
+          btn.className = 'mood-tab px-3 py-1.5 rounded-full bg-surface-low border border-sand hover:bg-surface-mid text-espresso text-xs font-semibold transition-colors whitespace-nowrap';
+        }
+      });
+      applyCatalogFilters();
+    }
+
     function setProcessFilter(proses) {
       activeProsesFilter = proses;
       document.querySelectorAll('.filter-tab').forEach((btn) => {
         const isActive = btn.dataset.proses === proses;
         if (isActive) {
-          btn.className = 'filter-tab px-3.5 py-1.5 rounded-full bg-espresso text-cream text-xs font-semibold transition-colors whitespace-nowrap';
+          btn.className = 'filter-tab px-3 py-1 rounded-full bg-espresso text-cream text-xs font-semibold transition-colors whitespace-nowrap';
         } else {
-          btn.className = 'filter-tab px-3.5 py-1.5 rounded-full bg-surface-low border border-sand hover:bg-surface-high text-espresso text-xs font-semibold transition-colors whitespace-nowrap';
+          btn.className = 'filter-tab px-3 py-1 rounded-full bg-surface-low border border-sand hover:bg-surface-mid text-espresso text-xs font-semibold transition-colors whitespace-nowrap';
         }
       });
 
@@ -1109,13 +1224,14 @@ require __DIR__ . '/partials/head.php';
         } else {
           guideTitle.textContent = PROCESS_PROFILES[proses].judul;
           guideSub.textContent = PROCESS_PROFILES[proses].cocok_untuk;
+          toggleProcessGuidePanel(true);
         }
       }
 
       document.querySelectorAll('.proses-guide-card').forEach((card) => {
         const isMatched = proses === 'all' || card.dataset.guideProses === proses;
         card.classList.toggle('border-terracotta', proses !== 'all' && card.dataset.guideProses === proses);
-        card.classList.toggle('bg-terracotta-soft/40', proses !== 'all' && card.dataset.guideProses === proses);
+        card.classList.toggle('bg-terracotta-soft/50', proses !== 'all' && card.dataset.guideProses === proses);
         card.classList.toggle('opacity-55', !isMatched);
       });
 
@@ -1129,8 +1245,11 @@ require __DIR__ . '/partials/head.php';
 
       cards.forEach((card) => {
         const matchProses = activeProsesFilter === 'all' || card.dataset.proses === activeProsesFilter;
+        const moods = (card.dataset.moods || '').split(',');
+        const matchMood = activeMoodFilter === 'all' || moods.includes(activeMoodFilter);
         const matchSearch = q === '' || (card.dataset.search || '').includes(q);
-        if (matchProses && matchSearch) {
+
+        if (matchProses && matchMood && matchSearch) {
           card.style.display = 'flex';
           visibleCount++;
         } else {
@@ -1147,6 +1266,45 @@ require __DIR__ . '/partials/head.php';
       if (emptyMsg) {
         emptyMsg.classList.toggle('hidden', visibleCount > 0);
       }
+    }
+
+    function selectBeanInDrawer(beanId) {
+      const select = document.getElementById('order-bean-select');
+      if (!select) return;
+      select.value = String(beanId);
+      renderedFlavorBeanId = 0;
+      updateOrderCalculator();
+    }
+
+    function syncDrawerVisualBeans(activeBeanId) {
+      const wrap = document.getElementById('drawer-beans-visual');
+      if (!wrap) return;
+      wrap.innerHTML = BEANS_DATA.map((b) => {
+        const isOut = b.stok_gram < MIN_RATIO;
+        const isActive = b.id === activeBeanId;
+        return `
+          <button
+            type="button"
+            ${isOut ? 'disabled' : ''}
+            onclick="selectBeanInDrawer(${b.id})"
+            class="shrink-0 w-36 rounded-xl border p-2 text-left transition-all flex items-center gap-2 ${
+              isOut
+                ? 'opacity-45 cursor-not-allowed bg-surface-mid border-sand'
+                : isActive
+                ? 'bg-espresso text-cream border-espresso shadow-xs'
+                : 'bg-paper text-espresso border-sand hover:border-espresso'
+            }"
+          >
+            <img src="${escapeHtml(b.gambar_url)}" alt="" class="w-9 h-9 rounded-lg object-cover bg-surface-mid shrink-0" />
+            <div class="min-w-0 flex-1">
+              <span class="block text-[11px] font-bold leading-tight truncate">${escapeHtml(b.nama_kopi)}</span>
+              <span class="font-mono-tech block text-[10px] mt-0.5 ${isActive ? 'text-[#DAC2B5]' : 'text-terracotta font-semibold'}">
+                ${isOut ? 'Habis' : formatRupiah(b.harga)}
+              </span>
+            </div>
+          </button>
+        `;
+      }).join('');
     }
 
     function openOrderDrawer(beanId, methodId, flavorName) {
@@ -1179,6 +1337,7 @@ require __DIR__ . '/partials/head.php';
         const checkedMethodObj = checkedNow ? METHODS_DATA.find((m) => m.id === Number(checkedNow.value)) : null;
         const needsBetterMethod = !checkedNow
           || checkedNow.disabled
+          || (flavorName && checkedMethodObj && !checkedMethodObj.supports_flavor_tuning)
           || (selectedBeanObj && checkedMethodObj && selectedBeanObj.stok_gram < checkedMethodObj.rasio_kopi_gram);
 
         if (needsBetterMethod) {
@@ -1214,6 +1373,11 @@ require __DIR__ . '/partials/head.php';
       const drawer = document.getElementById('order-drawer');
       const backdrop = document.getElementById('order-drawer-backdrop');
       const panel = document.getElementById('order-drawer-panel');
+      const dock = document.getElementById('floating-order-dock');
+      if (dock) {
+        dock.classList.add('opacity-0', 'pointer-events-none', 'translate-y-8');
+      }
+
       drawer.setAttribute('aria-hidden', 'false');
       drawer.classList.remove('hidden', 'pointer-events-none', 'opacity-0');
       drawer.classList.add('flex');
@@ -1223,14 +1387,15 @@ require __DIR__ . '/partials/head.php';
         backdrop.classList.remove('opacity-0');
         backdrop.classList.add('opacity-100');
       }
-      panel.classList.remove('translate-x-full');
-      panel.classList.add('translate-x-0');
+      panel.classList.remove('translate-y-full', 'sm:translate-x-full');
+      panel.classList.add('translate-y-0', 'sm:translate-x-0');
     }
 
     function closeOrderDrawer() {
       const drawer = document.getElementById('order-drawer');
       const backdrop = document.getElementById('order-drawer-backdrop');
       const panel = document.getElementById('order-drawer-panel');
+      const dock = document.getElementById('floating-order-dock');
       if (!drawer || !panel) return;
       drawer.setAttribute('aria-hidden', 'true');
       drawer.classList.remove('opacity-100');
@@ -1239,8 +1404,11 @@ require __DIR__ . '/partials/head.php';
         backdrop.classList.remove('opacity-100');
         backdrop.classList.add('opacity-0');
       }
-      panel.classList.remove('translate-x-0');
-      panel.classList.add('translate-x-full');
+      panel.classList.remove('translate-y-0', 'sm:translate-x-0');
+      panel.classList.add('translate-y-full', 'sm:translate-x-full');
+      if (dock) {
+        dock.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-8');
+      }
       if (drawerCloseTimer) {
         clearTimeout(drawerCloseTimer);
       }
@@ -1302,12 +1470,12 @@ require __DIR__ . '/partials/head.php';
               onclick='selectFlavorTarget(${JSON.stringify(t.rasa)})'
               class="rounded-xl border p-2.5 text-left transition-all ${
                 isActive
-                  ? 'bg-espresso text-cream border-espresso shadow-sm'
+                  ? 'bg-espresso text-cream border-espresso shadow-xs'
                   : 'bg-paper text-espresso border-sand hover:border-espresso'
               }"
             >
               <span class="block text-xs font-bold leading-snug truncate">${escapeHtml(t.rasa)}</span>
-              <span class="block text-[11px] mt-0.5 tabular-nums ${isActive ? 'text-[#DAC2B5]' : 'text-terracotta font-semibold'}">
+              <span class="font-mono-tech block text-[11px] mt-0.5 ${isActive ? 'text-[#DAC2B5]' : 'text-terracotta font-semibold'}">
                 Suhu ${Number(t.suhu)}°C
               </span>
             </button>
@@ -1347,6 +1515,7 @@ require __DIR__ . '/partials/head.php';
         return;
       }
 
+      syncDrawerVisualBeans(bean.id);
       syncFlavorTargetsUI(bean, method);
 
       if (beanThumb && bean.gambar_url) {
@@ -1354,12 +1523,12 @@ require __DIR__ . '/partials/head.php';
         beanThumb.alt = bean.nama_kopi;
       }
       if (beanMeta) {
-        beanMeta.textContent = `${bean.origin} • ${bean.proses} • ${bean.tasting_notes} • Beans ${formatRupiah(bean.harga_per_kg)}/kg`;
+        beanMeta.textContent = `${bean.origin} • ${bean.proses} • Beans ${formatRupiah(bean.harga_per_kg)}/kg`;
       }
       if (beanProcessNote) {
         const pInfo = PROCESS_PROFILES[bean.proses];
         beanProcessNote.textContent = pInfo
-          ? `${pInfo.judul}: ${pInfo.cara_proses} (${pInfo.karakter_rasa})`
+          ? `${pInfo.judul}: ${pInfo.cara_proses}`
           : '';
       }
 
@@ -1386,8 +1555,8 @@ require __DIR__ . '/partials/head.php';
       if (sumGramCheck) {
         sumGramCheck.textContent = `Butuh ${method.rasio_kopi_gram}g / Sisa ${bean.stok_gram}g`;
         sumGramCheck.className = beansCukup
-          ? 'font-semibold text-sage-text tabular-nums'
-          : 'font-semibold text-[#93000A] tabular-nums';
+          ? 'font-mono-tech font-semibold text-sage-text'
+          : 'font-mono-tech font-semibold text-[#93000A]';
       }
 
       const methodStockRow = document.getElementById('summary-method-stock-row');
@@ -1399,8 +1568,8 @@ require __DIR__ . '/partials/head.php';
           methodStockName.textContent = method.nama_metode;
           methodStockVal.textContent = method.stok_porsi > 0 ? `Sisa ${method.stok_porsi} porsi` : 'Habis (0 porsi)';
           methodStockVal.className = method.stok_porsi > 0
-            ? 'font-semibold text-sage-text tabular-nums'
-            : 'font-semibold text-[#93000A] tabular-nums';
+            ? 'font-mono-tech font-semibold text-sage-text'
+            : 'font-mono-tech font-semibold text-[#93000A]';
         } else {
           methodStockRow.classList.add('hidden');
         }
@@ -1411,7 +1580,7 @@ require __DIR__ . '/partials/head.php';
         if (!metodeCukup) {
           submitLabel.textContent = `Persediaan ${method.nama_metode} Habis`;
         } else if (!beansCukup) {
-          submitLabel.textContent = `Stok ${bean.nama_kopi} Tidak Cukup`;
+          submitLabel.textContent = `Stok ${bean.nama_kopi} Kurang`;
         } else {
           submitLabel.textContent = 'Seduh Sekarang';
         }
@@ -1431,31 +1600,31 @@ require __DIR__ . '/partials/head.php';
 
       const cardBadge = document.getElementById(`method-card-badge-${methodId}`);
       if (cardBadge) {
-        cardBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold tabular-nums border shadow-sm ' + (
+        cardBadge.className = 'px-2.5 py-1 rounded-full font-mono-tech text-[11px] font-semibold border shadow-xs ' + (
           habis
             ? 'bg-[#FFEBEE] text-[#93000A] border-[#F5C6CB]'
             : menipis
             ? 'bg-terracotta-soft text-[#8F3F27] border-[#F3D1C4]'
             : 'bg-white/95 text-espresso border-sand'
         );
-        cardBadge.textContent = habis ? 'Habis (0 porsi)' : `Sisa ${method.stok_porsi} porsi`;
+        cardBadge.textContent = habis ? 'Habis (0)' : `Sisa ${method.stok_porsi}`;
       }
 
       const cardStock = document.getElementById(`method-card-stock-${methodId}`);
       if (cardStock) {
-        cardStock.className = 'tabular-nums ' + (habis ? 'text-[#93000A]' : (menipis ? 'text-[#8F3F27]' : 'text-sage-text'));
+        cardStock.className = 'font-mono-tech ' + (habis ? 'text-[#93000A]' : (menipis ? 'text-[#8F3F27]' : 'text-sage-text'));
         cardStock.textContent = habis ? 'Habis (0 porsi)' : `Terbatas • ${method.stok_porsi} porsi`;
       }
 
       const cardBtn = document.getElementById(`btn-use-method-${methodId}`);
       if (cardBtn) {
         cardBtn.disabled = habis;
-        cardBtn.className = 'w-full py-2.5 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 ' + (
+        cardBtn.className = 'w-full py-2.5 rounded-full text-xs font-bold transition-colors flex items-center justify-center gap-1.5 ' + (
           habis
             ? 'bg-surface-mid text-outline cursor-not-allowed'
-            : 'bg-surface-high hover:bg-espresso text-espresso hover:text-cream'
+            : 'bg-surface-low border border-sand hover:bg-espresso hover:border-espresso text-espresso hover:text-cream'
         );
-        cardBtn.innerHTML = `<span>${habis ? 'Persediaan Habis' : 'Gunakan ' + escapeHtml(method.nama_metode)}</span><span class="material-symbols-outlined text-[15px]">arrow_forward</span>`;
+        cardBtn.innerHTML = `<span>${habis ? 'Persediaan Habis' : 'Pakai ' + escapeHtml(method.nama_metode)}</span><span class="material-symbols-outlined text-[15px]">arrow_forward</span>`;
       }
 
       const label = document.getElementById(`drawer-method-label-${methodId}`);
@@ -1469,7 +1638,7 @@ require __DIR__ . '/partials/head.php';
         );
         const subText = label.querySelector('.min-w-0 > div:nth-child(2)');
         if (subText) {
-          subText.textContent = habis ? 'Persediaan Habis' : `Terbatas • Sisa ${method.stok_porsi} porsi`;
+          subText.textContent = habis ? 'Persediaan Habis' : `Sisa ${method.stok_porsi} porsi`;
         }
       }
     }
@@ -1489,7 +1658,7 @@ require __DIR__ . '/partials/head.php';
       const isLow = !isOut && newStock < 100;
 
       if (badge) {
-        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold tabular-nums border ' + (
+        badge.className = 'px-2.5 py-1 rounded-full font-mono-tech text-[11px] font-semibold border shadow-xs ' + (
           isOut
             ? 'bg-[#FFEBEE] text-[#93000A] border-[#F5C6CB]'
             : isLow
@@ -1497,10 +1666,10 @@ require __DIR__ . '/partials/head.php';
             : 'bg-white/95 text-espresso border-sand'
         );
         badge.textContent = isOut
-          ? `Stok Habis (${newStock}g)`
+          ? 'Habis (0g)'
           : isLow
           ? `Menipis • ${newStock}g`
-          : `Stok ${Number(newStock).toLocaleString('id-ID')}g`;
+          : `${Number(newStock).toLocaleString('id-ID')}g`;
       }
 
       if (cupEst) {
@@ -1509,12 +1678,12 @@ require __DIR__ . '/partials/head.php';
 
       if (btn) {
         btn.disabled = isOut;
-        btn.className = 'px-4 py-2.5 rounded-lg text-xs font-semibold tracking-wide transition-colors flex items-center gap-1.5 whitespace-nowrap ' + (
+        btn.className = 'px-5 py-2.5 rounded-full text-xs font-bold tracking-wide transition-colors inline-flex items-center gap-1.5 whitespace-nowrap ' + (
           isOut
             ? 'bg-surface-mid text-outline cursor-not-allowed'
-            : 'bg-espresso hover:bg-terracotta text-cream shadow-sm'
+            : 'bg-espresso hover:bg-terracotta text-cream shadow-xs'
         );
-        btn.innerHTML = `<span>${isOut ? 'Stok Habis' : 'Pilih Beans'}</span><span class="material-symbols-outlined text-[16px]">coffee</span>`;
+        btn.innerHTML = `<span>${isOut ? 'Habis' : 'Pilih'}</span><span class="material-symbols-outlined text-[15px]">arrow_forward</span>`;
       }
 
       if (option && bean) {
@@ -1524,7 +1693,7 @@ require __DIR__ . '/partials/head.php';
 
       document.querySelectorAll(`.bean-flavor-btn-${beanId}`).forEach((fBtn) => {
         fBtn.disabled = isOut;
-        fBtn.classList.toggle('opacity-60', isOut);
+        fBtn.classList.toggle('opacity-50', isOut);
         fBtn.classList.toggle('cursor-not-allowed', isOut);
       });
 
@@ -1534,6 +1703,17 @@ require __DIR__ . '/partials/head.php';
           ? 'Stok Habis'
           : `Tersedia • ${Number(newStock).toLocaleString('id-ID')}g`;
       }
+    }
+
+    function hideOrderToast() {
+      const toast = document.getElementById('order-toast');
+      if (!toast) return;
+      if (toastTimer) {
+        clearTimeout(toastTimer);
+        toastTimer = null;
+      }
+      toast.classList.add('translate-y-24', 'opacity-0', 'pointer-events-none');
+      toast.classList.remove('translate-y-0', 'opacity-100');
     }
 
     function showToast(title, body) {
@@ -1552,10 +1732,8 @@ require __DIR__ . '/partials/head.php';
       toast.classList.add('translate-y-0', 'opacity-100');
 
       toastTimer = setTimeout(() => {
-        toast.classList.add('translate-y-24', 'opacity-0', 'pointer-events-none');
-        toast.classList.remove('translate-y-0', 'opacity-100');
-        toastTimer = null;
-      }, 5000);
+        hideOrderToast();
+      }, 6000);
     }
 
     async function submitOrderForm(event) {
@@ -1567,7 +1745,7 @@ require __DIR__ . '/partials/head.php';
 
       if (errBanner) errBanner.classList.add('hidden');
       if (submitBtn) submitBtn.disabled = true;
-      if (submitLabel) submitLabel.textContent = 'Memproses Pesanan...';
+      if (submitLabel) submitLabel.textContent = 'Mengirim ke Bar...';
 
       const selectedMethodId = Number(form.querySelector('input[name="metode_seduh_id"]:checked')?.value || 0);
       const selectedMethodObj = METHODS_DATA.find((m) => m.id === selectedMethodId);
@@ -1610,11 +1788,11 @@ require __DIR__ . '/partials/head.php';
           ? ` • Fokus ${data.order.fokus_rasa} (${data.order.suhu_seduh})`
           : '';
         const batchNote = data.updated_method_stok !== null && data.updated_method_stok !== undefined
-          ? ` • Persediaan ${data.order.nama_metode} sisa ${data.updated_method_stok} porsi`
+          ? ` • Sisa ${data.order.nama_metode} ${data.updated_method_stok} porsi`
           : '';
         showToast(
-          `Pesanan ${data.order.kode_pesanan} Diterima (${formatRupiah(data.order.total_harga)})`,
-          `${data.order.nama_kopi} (${data.order.nama_metode})${flavorNote} • Sisa beans ${data.updated_stok_gram}g${batchNote}`
+          `Pesanan ${data.order.kode_pesanan} Masuk Bar (${formatRupiah(data.order.total_harga)})`,
+          `${data.order.nama_kopi} • ${data.order.nama_metode}${flavorNote}${batchNote}`
         );
         await refreshLiveQueue(false);
       } catch (err) {
@@ -1631,6 +1809,7 @@ require __DIR__ . '/partials/head.php';
       const waiting = orders.filter((o) => o.status === 'Menunggu');
       const brewing = orders.filter((o) => o.status === 'Sedang Diseduh');
       const done = orders.filter((o) => o.status === 'Selesai');
+      const activeTotal = waiting.length + brewing.length;
 
       const setText = (id, val) => {
         const el = document.getElementById(id);
@@ -1639,19 +1818,21 @@ require __DIR__ . '/partials/head.php';
       setText('count-menunggu', waiting.length);
       setText('count-seduh', brewing.length);
       setText('count-selesai', done.length);
-      setText('hero-active-count', waiting.length + brewing.length);
+      setText('hero-active-count', activeTotal);
+      setText('nav-active-count', activeTotal);
+      setText('mobile-active-count', activeTotal);
 
       const colMenunggu = document.getElementById('col-menunggu');
       if (colMenunggu) {
         colMenunggu.innerHTML = waiting.length === 0
           ? '<p class="text-xs text-muted italic py-4 text-center">Belum ada pesanan menunggu.</p>'
           : waiting.map((o) => `
-            <div class="bg-white border border-sand rounded p-3 space-y-1">
+            <div class="bg-paper border border-sand rounded-xl p-3 space-y-1">
               <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-bold text-espresso tabular-nums">${escapeHtml(o.kode_pesanan)} • ${escapeHtml(o.jam_wib)}</span>
-                <span class="text-[11px] px-2 py-0.5 rounded bg-surface-mid text-muted font-semibold">${escapeHtml(o.nama_metode)}</span>
+                <span class="font-mono-tech text-xs font-bold text-espresso">${escapeHtml(o.kode_pesanan)} • ${escapeHtml(o.jam_wib)}</span>
+                <span class="text-[11px] px-2 py-0.5 rounded-full bg-surface-mid text-espresso font-semibold">${escapeHtml(o.nama_metode)}</span>
               </div>
-              <p class="text-sm font-semibold text-espresso">${escapeHtml(o.nama_kopi)}</p>
+              <p class="text-sm font-bold text-espresso">${escapeHtml(o.nama_kopi)}</p>
               ${o.catatan ? `<p class="text-[11px] text-[#8F3F27] font-medium">${escapeHtml(o.catatan)}</p>` : ''}
             </div>
           `).join('');
@@ -1662,12 +1843,12 @@ require __DIR__ . '/partials/head.php';
         colSeduh.innerHTML = brewing.length === 0
           ? '<p class="text-xs text-muted italic py-4 text-center">Barista siap menyeduh pesanan berikutnya.</p>'
           : brewing.map((o) => `
-            <div class="bg-terracotta-soft/70 border border-[#F3D1C4] rounded p-3 space-y-1">
+            <div class="bg-terracotta-soft/75 border border-[#F3D1C4] rounded-xl p-3 space-y-1">
               <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-bold text-[#8F3F27] tabular-nums">${escapeHtml(o.kode_pesanan)} • ${escapeHtml(o.jam_wib)}</span>
-                <span class="text-[11px] px-2 py-0.5 rounded bg-terracotta text-white font-semibold">${escapeHtml(o.nama_metode)}</span>
+                <span class="font-mono-tech text-xs font-bold text-[#8F3F27]">${escapeHtml(o.kode_pesanan)} • ${escapeHtml(o.jam_wib)}</span>
+                <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-terracotta text-white font-bold">${escapeHtml(o.nama_metode)}</span>
               </div>
-              <p class="text-sm font-semibold text-espresso">${escapeHtml(o.nama_kopi)}</p>
+              <p class="text-sm font-bold text-espresso">${escapeHtml(o.nama_kopi)}</p>
               ${o.catatan ? `<p class="text-[11px] text-[#8F3F27] font-medium">${escapeHtml(o.catatan)}</p>` : ''}
               <p class="text-xs text-[#772F18]">Sedang diracik barista • Est. ~${Number(o.estimasi_menit)} menit</p>
             </div>
@@ -1679,12 +1860,12 @@ require __DIR__ . '/partials/head.php';
         colSelesai.innerHTML = done.length === 0
           ? '<p class="text-xs text-muted italic py-4 text-center">Belum ada pesanan selesai hari ini.</p>'
           : done.map((o) => `
-            <div class="bg-sage-soft/70 border border-[#C2D6CD] rounded p-3 space-y-1">
+            <div class="bg-sage-soft/75 border border-[#C2D6CD] rounded-xl p-3 space-y-1">
               <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-bold text-espresso tabular-nums">${escapeHtml(o.kode_pesanan)} • ${escapeHtml(o.jam_wib)}</span>
-                <span class="text-[11px] px-2 py-0.5 rounded-full bg-white text-sage-text border border-[#C2D6CD] font-semibold">Siap Disajikan</span>
+                <span class="font-mono-tech text-xs font-bold text-espresso">${escapeHtml(o.kode_pesanan)} • ${escapeHtml(o.jam_wib)}</span>
+                <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-white text-sage-text border border-[#C2D6CD] font-bold">Siap Disajikan</span>
               </div>
-              <p class="text-sm font-medium text-espresso">${escapeHtml(o.nama_kopi)} • ${escapeHtml(o.nama_metode)}</p>
+              <p class="text-sm font-semibold text-espresso">${escapeHtml(o.nama_kopi)} • ${escapeHtml(o.nama_metode)}</p>
             </div>
           `).join('');
       }
@@ -1741,7 +1922,7 @@ require __DIR__ . '/partials/head.php';
           clockEl.textContent = 'Waktu Bar: ' + data.server_time;
         }
         if (notify) {
-          showToast('Antrean Diperbarui', 'Status seduh dan stok gramasi sudah tersinkron dengan server.');
+          showToast('Antrean Disinkronkan', 'Status racikan & stok gramasi sudah diperbarui.');
         }
       } catch (_) {
         // Abaikan error sementara saat polling
@@ -1754,11 +1935,10 @@ require __DIR__ . '/partials/head.php';
     function setActiveNavLink(hash) {
       document.querySelectorAll('#main-nav .nav-link').forEach((link) => {
         const active = link.getAttribute('href') === hash;
-        link.classList.toggle('text-espresso', active);
-        link.classList.toggle('font-semibold', active);
-        link.classList.toggle('border-terracotta', active);
+        link.classList.toggle('bg-espresso', active);
+        link.classList.toggle('text-cream', active);
         link.classList.toggle('text-muted', !active);
-        link.classList.toggle('border-transparent', !active);
+        link.classList.toggle('hover:text-espresso', !active);
       });
     }
 

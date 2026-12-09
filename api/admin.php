@@ -531,12 +531,12 @@ require __DIR__ . '/partials/head.php';
     <div>
       <div class="px-6 flex items-center justify-between mb-6">
         <a href="/" class="flex items-center gap-3">
-          <div class="w-9 h-9 rounded bg-espresso text-cream flex items-center justify-center">
+          <div class="w-10 h-10 rounded-xl bg-espresso text-cream flex items-center justify-center shadow-sm">
             <span class="material-symbols-outlined text-[20px]">coffee_maker</span>
           </div>
           <div>
-            <span class="font-editorial text-xl font-semibold text-espresso block leading-none">Kala Seduh</span>
-            <span class="text-[10px] uppercase tracking-[0.18em] text-muted font-semibold mt-1 block">Workspace Bar</span>
+            <span class="font-editorial text-2xl text-espresso block leading-none">Kala Seduh</span>
+            <span class="font-mono-tech text-[10px] uppercase tracking-[0.18em] text-muted font-medium mt-1 block">Workspace Bar</span>
           </div>
         </a>
         <button type="button" onclick="toggleSidebar(false)" class="lg:hidden p-1 text-muted hover:text-espresso">
@@ -545,7 +545,7 @@ require __DIR__ . '/partials/head.php';
       </div>
 
       <!-- Info Akun Aktif -->
-      <div class="mx-5 mb-6 p-3.5 rounded-lg bg-surface-high border border-sand flex items-center gap-3">
+      <div class="mx-5 mb-6 p-3.5 rounded-2xl bg-paper border border-sand flex items-center gap-3 shadow-card">
         <div class="w-2.5 h-2.5 rounded-full bg-terracotta animate-pulse shrink-0"></div>
         <div class="min-w-0">
           <span class="text-sm font-bold text-espresso block truncate"><?= e($currentUser['nama_lengkap']) ?></span>
@@ -568,7 +568,7 @@ require __DIR__ . '/partials/head.php';
         ?>
           <a
             href="/admin?tab=<?= e($item['tab']) ?>"
-            class="flex items-center justify-between px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors <?= $isActive ? 'bg-espresso text-cream shadow-sm' : 'text-muted hover:bg-surface-mid hover:text-espresso' ?>"
+            class="flex items-center justify-between px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors <?= $isActive ? 'bg-espresso text-cream shadow-sm' : 'text-muted hover:bg-surface-mid hover:text-espresso' ?>"
           >
             <span class="flex items-center gap-3">
               <span class="material-symbols-outlined text-[20px]"><?= e($item['icon']) ?></span>
@@ -585,11 +585,11 @@ require __DIR__ . '/partials/head.php';
     </div>
 
     <div class="px-4 space-y-2 border-t border-sand pt-4">
-      <a href="/" class="flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-semibold text-muted hover:bg-surface-mid hover:text-espresso transition-colors">
+      <a href="/" class="flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold text-muted hover:bg-surface-mid hover:text-espresso transition-colors">
         <span class="material-symbols-outlined text-[20px]">storefront</span>
         <span>Halaman Pelanggan</span>
       </a>
-      <a href="/logout" class="flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-semibold text-[#93000A] hover:bg-[#FFEBEE] transition-colors">
+      <a href="/logout" class="flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold text-[#93000A] hover:bg-[#FFEBEE] transition-colors">
         <span class="material-symbols-outlined text-[20px]">logout</span>
         <span>Keluar (Logout)</span>
       </a>
@@ -601,11 +601,11 @@ require __DIR__ . '/partials/head.php';
     <!-- Top Header -->
     <header class="sticky top-0 z-30 h-16 bg-surface/95 backdrop-blur-md border-b border-sand px-5 lg:px-8 flex items-center justify-between gap-4 no-print">
       <div class="flex items-center gap-3">
-        <button type="button" onclick="toggleSidebar(true)" class="lg:hidden p-2 rounded-lg bg-surface-mid text-espresso">
+        <button type="button" onclick="toggleSidebar(true)" class="lg:hidden p-2 rounded-xl bg-surface-mid text-espresso">
           <span class="material-symbols-outlined text-[20px]">menu</span>
         </button>
         <div>
-          <h1 class="font-editorial text-xl sm:text-2xl text-espresso font-medium leading-tight">
+          <h1 class="font-editorial text-xl sm:text-2xl text-espresso font-normal leading-tight">
             <?php
               echo match ($activeTab) {
                   'biji'    => 'Master Data Biji Kopi & Stok',
@@ -619,14 +619,14 @@ require __DIR__ . '/partials/head.php';
       </div>
 
       <div class="flex items-center gap-2.5">
-        <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-mid border border-sand text-xs font-medium text-muted tabular-nums">
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-paper border border-sand font-mono-tech text-[11px] font-medium text-muted tabular-nums">
           <span class="material-symbols-outlined text-[15px] text-terracotta">schedule</span>
           <?= date('d M Y • H:i') ?> WIB
         </span>
         <button
           type="button"
           onclick="openWalkinModal()"
-          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-terracotta hover:bg-terracotta-dark text-white text-xs font-semibold transition-colors shadow-sm"
+          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-terracotta hover:bg-terracotta-dark text-white text-xs font-semibold transition-all active:scale-95 shadow-sm"
         >
           <span class="material-symbols-outlined text-[17px]">add</span>
           <span class="hidden sm:inline">Catat Pesanan Walk-in</span>
